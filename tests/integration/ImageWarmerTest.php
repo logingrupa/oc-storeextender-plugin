@@ -181,27 +181,25 @@ class ImageWarmerTest extends StoreExtenderPluginTestCase
         $this->assertSame([], $arGalleryImageList[ImageWarmer::GALLERY_IMAGE_CEILING]->arAskList);
     }
 
-    public function testProductPreviewPictureIsAskedForTheTwoHeroSlotsOnly()
+    public function testProductPreviewPictureIsAskedForSwatchAndHeroSlots()
     {
         $obPreviewImage = $this->makeRecordingFile(30001);
         $arCounts = ImageWarmer::warmProductPictures($this->makeProduct($obPreviewImage), false);
 
-        $this->assertSame([self::HERO_ASK, self::HERO_PHONE_ASK], $obPreviewImage->arAskList);
-        $this->assertNotContains(self::SWATCH_ASK, $obPreviewImage->arAskList);
-        $this->assertSame(2, $arCounts[ImageWarmer::OUTCOME_WARMED]);
+        $this->assertSame([self::SWATCH_ASK, self::HERO_ASK, self::HERO_PHONE_ASK], $obPreviewImage->arAskList);
+        $this->assertSame(3, $arCounts[ImageWarmer::OUTCOME_WARMED]);
     }
 
     public function testShortSourceSkipsThePhoneSlotAndKeepsTheRest()
     {
         // D-21: heroPhoneIfWarm() answers '' for a source under 300px tall, so
         // warming the slot would write a file no lookup can ever name. The /p
-        // hero slot has no such asymmetry - heroIfWarm() looks up the same 300px
-        // name hero() writes - so that slot is still warmed.
+        // hero slot and swatch slot have no such asymmetry, so both are warmed.
         $obPreviewImage = $this->makeRecordingFile(30002, 299);
         $arCounts = ImageWarmer::warmProductPictures($this->makeProduct($obPreviewImage), false);
 
-        $this->assertSame([self::HERO_SMALL_ASK], $obPreviewImage->arAskList);
-        $this->assertSame(1, $arCounts[ImageWarmer::OUTCOME_WARMED]);
+        $this->assertSame([self::SWATCH_ASK, self::HERO_SMALL_ASK], $obPreviewImage->arAskList);
+        $this->assertSame(2, $arCounts[ImageWarmer::OUTCOME_WARMED]);
         $this->assertSame(1, $arCounts[ImageWarmer::OUTCOME_SKIPPED]);
     }
 

@@ -82,14 +82,23 @@ class WholeNumberPriceFormatter
      */
     public static function formatWholeNumberPrice($fPrice)
     {
-        $sActiveCurrencyCode = CurrencyHelper::instance()->getActiveCurrencyCode();
+        $sActiveCurrencyCode = (string) (CurrencyHelper::instance()->getActiveCurrencyCode() ?? '');
+        $fNormalized = (float) str_replace(' ', '', (string) $fPrice);
 
-        if (WholeNumberCurrencyConfig::isWholeNumberCurrency($sActiveCurrencyCode)) {
-            $fPrice = (float) str_replace(' ', '', (string) $fPrice);
+        return self::formatForCurrency($fNormalized, $sActiveCurrencyCode);
+    }
 
+    /**
+     * Pure currency-aware formatter:
+     * NOK/SEK/DKK: "225,-" or "1 225,-"
+     * Others: PriceHelper::format()
+     */
+    public static function formatForCurrency(float $fPrice, string $sCurrencyCode): string
+    {
+        if (WholeNumberCurrencyConfig::isWholeNumberCurrency($sCurrencyCode)) {
             return number_format(round($fPrice, 0), 0, '', ' ') . WholeNumberCurrencyConfig::PRICE_SUFFIX;
         }
 
-        return PriceHelper::format($fPrice);
+        return (string) PriceHelper::format($fPrice);
     }
 }

@@ -21,13 +21,12 @@ use Throwable;
  *
  *   Offer   preview_image   swatch, preview, hero, hero_phone
  *   Offer   images (each)   preview
- *   Product preview_image   hero, hero_phone
+ *   Product preview_image   swatch, hero, hero_phone
  *
- * A Product picture gets neither swatch nor sheet preview, because both boxes
- * are offer-facing: the shade strip circles and the sheet rows only ever draw
- * offer pictures. It gets both hero slots because slide 1 of a bare product URL
- * is the Product preview picture, so that slide is an LCP candidate and must not
- * be resized inside the visitor's request (D-13).
+ * A Product picture gets swatch (for checkout & AgentCommerce handoff fallbacks
+ * when an offer carries no picture of its own) plus both hero slots because slide 1
+ * of a bare product URL is the Product preview picture, so that slide is an LCP
+ * candidate and must not be resized inside the visitor's request (D-13).
  *
  * Sizes, crop modes and quality are NOT decided here - OfferImageHelper owns all
  * three. This class owns only which of them a picture is asked for, and the
@@ -63,8 +62,9 @@ class ImageWarmer
         OfferImageHelper::SLOT_PREVIEW,
     ];
 
-    /** A product preview picture is only ever drawn as a hero slide */
+    /** A product preview picture is drawn as a hero slide and as a swatch fallback when an offer lacks its own image */
     const PRODUCT_PREVIEW_SLOT_LIST = [
+        OfferImageHelper::SLOT_SWATCH,
         OfferImageHelper::SLOT_HERO,
         OfferImageHelper::SLOT_HERO_PHONE,
     ];

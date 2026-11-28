@@ -9,6 +9,7 @@ use Logingrupa\StoreExtender\Classes\Color\ColorMapRepository;
 use Logingrupa\StoreExtender\Classes\Helper\OfferImageHelper;
 use Lovata\Shopaholic\Classes\Store\OfferListStore;
 use Lovata\Shopaholic\Models\Offer;
+use Lovata\Shopaholic\Models\Product;
 
 /**
  * String-event bridge extending AgentCommerce offer lookup and variant payloads with:
@@ -40,12 +41,12 @@ class ColorLookupBridge
             return $this->handleLookupFilters($arCriteria);
         });
 
-        $obEvent->listen('agentcommerce.variant.extendPayload', function ($arPayload, $obOffer): array {
+        $obEvent->listen('agentcommerce.variant.extendPayload', function ($arPayload, $obOffer, $obProduct = null): array {
             if (!is_array($arPayload) || !$obOffer instanceof Offer) {
                 return [];
             }
 
-            return $this->enrichVariantPayload($obOffer);
+            return $this->enrichVariantPayload($obOffer, $obProduct instanceof Product ? $obProduct : null);
         });
     }
 
@@ -126,14 +127,12 @@ class ColorLookupBridge
     /**
      * @return array<string, mixed>
      */
-    private function enrichVariantPayload(Offer $obOffer): array
+    private function enrichVariantPayload(Offer $obOffer, ?Product $obProduct = null): array
     {
         $arExtra = [];
-        if ($obOffer->relationLoaded('preview_image')) {
-            $sSwatch = OfferImageHelper::swatchIfWarm($obOffer->getRelation('preview_image'));
-            if ($sSwatch !== '') {
-                $arExtra['swatch_image'] = $sSwatch;
-            }
+        $sSwatch = $this->resolveWarmSwatch($obOffer, $obProduct);
+        if ($sSwatch !== '') {
+            $arExtra['swatch_image'] = $sSwatch;
         }
 
         $arIndex = $this->getOfferColorIndex();
@@ -147,6 +146,32 @@ class ColorLookupBridge
         }
 
         return $arExtra;
+    }
+
+    private function resolveWarmSwatch(Offer $obOffer, ?Product $obProduct): string
+    {
+        if ($obOffer->relationLoaded('preview_image')) {
+            $sOfferSwatch = OfferImageHelper::swatchIfWarm($obOffer->getRelation('preview_image'));
+            if ($sOfferSwatch !== '') {
+                return $sOfferSwatch;
+            }
+        }
+
+        if ($obProduct !== null && $obProduct->relationLoaded('preview_image')) {
+            $obProductImage = $obProduct->getRelation('preview_image');
+            $sSwatch = OfferImageHelper::swatchIfWarm($obProductImage);
+            if ($sSwatch !== '') {
+                return $sSwatch;
+            }
+            $sHeroPhone = OfferImageHelper::heroPhoneIfWarm($obProductImage);
+            if ($sHeroPhone !== '') {
+                return $sHeroPhone;
+            }
+
+            return OfferImageHelper::heroIfWarm($obProductImage);
+        }
+
+        return '';
     }
 
     /**

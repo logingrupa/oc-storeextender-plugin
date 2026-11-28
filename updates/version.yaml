@@ -385,3 +385,5 @@
   - 'Apply theme default currency and whole-krone rounding on non-CMS AgentCommerce routes (REST, MCP, CLI feed build) via ExtendCurrencyConversion::ensureSwappedForNonCms() without queueing cookies.'
 2.0.138:
   - 'Make non-CMS AgentCommerce currency swap deterministic per site: ignore incoming active_currency_code cookies and re-apply RoundedCurrencyHelper/PriceHelper on every site context switch for multi-site feeds.'
+2.0.139:
+  - 'Add HandoffBrandingBridge branding AgentCommerce Checkout Handoff pages in the NAI_S 0px editorial funnel design system (WCAG AAA #101410/#96ca4f palette, logo.webp, favicon.svg, auth/login sign-in link, storefront-matched WholeNumberPriceFormatter::formatForCurrency), add SLOT_SWATCH to ImageWarmer::PRODUCT_PREVIEW_SLOT_LIST, and add warm product preview fallback in ColorLookupBridge.'

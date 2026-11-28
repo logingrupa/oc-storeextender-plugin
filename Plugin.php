@@ -83,6 +83,7 @@ use Logingrupa\StoreExtender\Classes\Event\AgentCommerce\PricingContextBridge;
 use Logingrupa\StoreExtender\Classes\Event\AgentCommerce\ColorLookupBridge;
 use Logingrupa\StoreExtender\Classes\Event\AgentCommerce\ShippingBridge;
 use Logingrupa\StoreExtender\Classes\Event\AgentCommerce\CheckoutUrlBridge;
+use Logingrupa\StoreExtender\Classes\Event\AgentCommerce\HandoffBrandingBridge;
 //Product events
 use Logingrupa\StoreExtender\Classes\Event\Product\ExtendProductFieldsHandler as StoreExtenderExtendProductFieldsHandler;
 use Logingrupa\StoreExtender\Classes\Event\Product\ProductModelHandler as StoreExtenderProductModelHandler;
@@ -346,6 +347,7 @@ class Plugin extends PluginBase
         Event::subscribe(ColorLookupBridge::class);
         Event::subscribe(ShippingBridge::class);
         Event::subscribe(CheckoutUrlBridge::class);
+        Event::subscribe(HandoffBrandingBridge::class);
         //Offer sort by Name ASC
         Event::subscribe(ExtendOfferHandler::class);
 

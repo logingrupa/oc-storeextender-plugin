@@ -65,6 +65,9 @@ class AgentCommerceBridgesTest extends StoreExtenderPluginTestCase
     {
         Cache::flush();
         OfferListStore::instance()->active->clear();
+        \Lovata\Shopaholic\Classes\Helper\CurrencyHelper::forgetInstance();
+        \Logingrupa\StoreExtender\Classes\Helper\RoundedCurrencyHelper::forgetInstance();
+        \Lovata\Toolbox\Classes\Helper\PriceHelper::forgetInstance();
 
         parent::tearDown();
     }
@@ -199,5 +202,27 @@ class AgentCommerceBridgesTest extends StoreExtenderPluginTestCase
         $this->assertSame('EUR', $obHelper->getActiveCurrencyCode());
         $this->assertNull(request()->cookies->get('active_currency_code'));
         $this->assertSame([], \Illuminate\Support\Facades\Cookie::getQueuedCookies());
+    }
+
+    public function testHandoffBrandingBridgeSuppliesNaisTokensAndStorefrontPriceFormatting(): void
+    {
+        \Lovata\Toolbox\Models\Settings::set('decimals', '2');
+        \Lovata\Toolbox\Classes\Helper\PriceHelper::forgetInstance();
+
+        $obBridge = new \Logingrupa\StoreExtender\Classes\Event\AgentCommerce\HandoffBrandingBridge();
+        $arConfig = $obBridge->buildBrandConfig(null);
+
+        $this->assertSame('NAILS Cosmetics', $arConfig['brand_name']);
+        $this->assertSame('/themes/logingrupa-naisstore/assets/images/logo.webp', $arConfig['logo_url']);
+        $this->assertSame('/themes/logingrupa-naisstore/assets/images/favicon.svg', $arConfig['favicon_url']);
+        $this->assertSame('#101410', $arConfig['ink']);
+        $this->assertSame('#96ca4f', $arConfig['accent']);
+        $this->assertSame('0px', $arConfig['radius']);
+        $this->assertTrue($arConfig['cta_uppercase']);
+
+        $fnFormat = $arConfig['format_price'];
+        $this->assertSame('€11.50', $fnFormat(11.5, 'EUR'));
+        $this->assertSame('kr225,-', $fnFormat(224.6, 'NOK'));
+        $this->assertSame('kr1 225,-', $fnFormat(1225.0, 'NOK'));
     }
 }
