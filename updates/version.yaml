@@ -383,3 +383,5 @@
   - 'Harden council-audited AgentCommerce & checkout paths: unwrap October FilterScope objects in Orders Channel filter, reject withdrawn cart lines dropped before OrderStockLockHandler, distinguish flat-rate vs dynamic PostNord pricing for B2B orders, enforce checkout payment eligibility on B2B orders via agentcommerce.order.validateEligibility, memoize ColorLookupBridge color index and OrderAttributionHandler table check, and replace dead /c/all link in /llms.txt with /collections and /promo.'
 2.0.137:
   - 'Apply theme default currency and whole-krone rounding on non-CMS AgentCommerce routes (REST, MCP, CLI feed build) via ExtendCurrencyConversion::ensureSwappedForNonCms() without queueing cookies.'
+2.0.138:
+  - 'Make non-CMS AgentCommerce currency swap deterministic per site: ignore incoming active_currency_code cookies and re-apply RoundedCurrencyHelper/PriceHelper on every site context switch for multi-site feeds.'

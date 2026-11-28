@@ -32,12 +32,13 @@ class CurrencyHelperSwapper
      *
      * @return RoundedCurrencyHelper
      */
-    public static function swap(bool $bQueueCookie = true)
+    public static function swap(bool $bQueueCookie = true, bool $bIgnoreIncomingCookie = false)
     {
-        self::applyThemeDefaultCurrency($bQueueCookie);
+        self::applyThemeDefaultCurrency($bQueueCookie, $bIgnoreIncomingCookie);
 
         CurrencyHelper::forgetInstance();
         RoundedCurrencyHelper::forgetInstance();
+        PriceHelper::forgetInstance();
 
         $obRoundedHelper = RoundedCurrencyHelper::instance();
 
@@ -58,29 +59,33 @@ class CurrencyHelperSwapper
     }
 
     /**
-     * If no active_currency_code cookie exists and the theme has a
-     * default_currency_code setting, apply it so CurrencyHelper picks it up on init().
+     * Applies the theme's default_currency_code setting so CurrencyHelper picks it up on init().
+     * When $bIgnoreIncomingCookie is true (stateless API/MCP/CLI), incoming browser currency cookies
+     * are ignored so public responses and multi-site feeds stay deterministic per site.
      */
-    protected static function applyThemeDefaultCurrency(bool $bQueueCookie = true)
+    protected static function applyThemeDefaultCurrency(bool $bQueueCookie = true, bool $bIgnoreIncomingCookie = false)
     {
-        $sExistingCookie = Cookie::get('active_currency_code');
-
-        if (!empty($sExistingCookie)) {
-            return;
+        if (!$bIgnoreIncomingCookie) {
+            $sExistingCookie = Cookie::get('active_currency_code');
+            if (!empty($sExistingCookie)) {
+                return;
+            }
         }
 
         $obTheme = Theme::getActiveTheme();
-        if (empty($obTheme)) {
+        $sDefaultCurrencyCode = !empty($obTheme)
+            ? trim((string) ($obTheme->getCustomData()->default_currency_code ?? ''))
+            : '';
+
+        if ($sDefaultCurrencyCode === '') {
+            if ($bIgnoreIncomingCookie) {
+                request()->cookies->remove('active_currency_code');
+            }
+
             return;
         }
 
-        $sDefaultCurrencyCode = $obTheme->getCustomData()->default_currency_code;
-
-        if (empty($sDefaultCurrencyCode)) {
-            return;
-        }
-
-        $sDefaultCurrencyCode = strtoupper(trim($sDefaultCurrencyCode));
+        $sDefaultCurrencyCode = strtoupper($sDefaultCurrencyCode);
 
         if ($bQueueCookie) {
             Cookie::queue('active_currency_code', $sDefaultCurrencyCode, 1440);

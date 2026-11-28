@@ -166,4 +166,38 @@ class AgentCommerceBridgesTest extends StoreExtenderPluginTestCase
         $this->assertCount(1, $arExtended[0]['pickup_points']);
         $this->assertSame('LV1', $arExtended[0]['pickup_points'][0]['id']);
     }
+
+    public function testNonCmsCurrencySwapIgnoresIncomingCookieAndSwapsToRoundedHelper(): void
+    {
+        if (! Schema::hasTable('lovata_shopaholic_currency')) {
+            Schema::create('lovata_shopaholic_currency', static function (Blueprint $obTable): void {
+                $obTable->increments('id');
+                $obTable->boolean('active')->default(true);
+                $obTable->boolean('is_default')->default(false);
+                $obTable->string('name')->default('');
+                $obTable->string('code')->default('');
+                $obTable->string('symbol')->default('');
+                $obTable->string('rate')->default('1');
+                $obTable->integer('sort_order')->default(0);
+                $obTable->softDeletes();
+                $obTable->timestamps();
+            });
+        }
+        DB::table('lovata_shopaholic_currency')->delete();
+        DB::table('lovata_shopaholic_currency')->insert([
+            ['active' => 1, 'is_default' => 1, 'name' => 'Euro', 'code' => 'EUR', 'symbol' => '€', 'rate' => '1', 'sort_order' => 1],
+            ['active' => 1, 'is_default' => 0, 'name' => 'Norwegian Krone', 'code' => 'NOK', 'symbol' => 'kr', 'rate' => '0.085', 'sort_order' => 2],
+        ]);
+
+        request()->cookies->set('active_currency_code', 'NOK');
+        \Illuminate\Support\Facades\Cookie::flushQueuedCookies();
+
+        \Logingrupa\StoreExtender\Classes\Event\Currency\ExtendCurrencyConversion::ensureSwappedForNonCms();
+
+        $obHelper = \Lovata\Shopaholic\Classes\Helper\CurrencyHelper::instance();
+        $this->assertInstanceOf(\Logingrupa\StoreExtender\Classes\Helper\RoundedCurrencyHelper::class, $obHelper);
+        $this->assertSame('EUR', $obHelper->getActiveCurrencyCode());
+        $this->assertNull(request()->cookies->get('active_currency_code'));
+        $this->assertSame([], \Illuminate\Support\Facades\Cookie::getQueuedCookies());
+    }
 }
