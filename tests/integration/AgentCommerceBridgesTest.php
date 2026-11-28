@@ -225,4 +225,108 @@ class AgentCommerceBridgesTest extends StoreExtenderPluginTestCase
         $this->assertSame('kr225,-', $fnFormat(224.6, 'NOK'));
         $this->assertSame('kr1 225,-', $fnFormat(1225.0, 'NOK'));
     }
+
+    public function testFeedRetailSerializerMatchesOfferItemWithRoundedNokCurrency(): void
+    {
+        if (! class_exists(\Logingrupa\AgentCommerce\Classes\Adapter\Shopaholic\ShopaholicOfferSerializer::class)) {
+            $this->markTestSkipped('AgentCommerce plugin not installed.');
+        }
+
+        if (! Schema::hasTable('lovata_shopaholic_currency')) {
+            Schema::create('lovata_shopaholic_currency', static function (Blueprint $obTable): void {
+                $obTable->increments('id');
+                $obTable->boolean('active')->default(true);
+                $obTable->boolean('is_default')->default(false);
+                $obTable->string('name')->default('');
+                $obTable->string('code')->default('');
+                $obTable->string('symbol')->default('');
+                $obTable->string('rate')->default('1');
+                $obTable->integer('sort_order')->default(0);
+                $obTable->softDeletes();
+                $obTable->timestamps();
+            });
+        }
+        if (! Schema::hasTable('lovata_shopaholic_products')) {
+            Schema::create('lovata_shopaholic_products', static function (Blueprint $obTable): void {
+                $obTable->increments('id');
+                $obTable->boolean('active')->default(true);
+                $obTable->string('name')->default('');
+                $obTable->string('slug')->default('');
+                $obTable->string('code')->nullable();
+                $obTable->string('external_id')->nullable();
+                $obTable->softDeletes();
+                $obTable->timestamps();
+            });
+        }
+        if (! Schema::hasTable('lovata_shopaholic_prices')) {
+            Schema::create('lovata_shopaholic_prices', static function (Blueprint $obTable): void {
+                $obTable->increments('id');
+                $obTable->unsignedInteger('item_id');
+                $obTable->string('item_type');
+                $obTable->unsignedInteger('price_type_id')->nullable();
+                $obTable->decimal('price', 15, 2)->default(0);
+                $obTable->decimal('old_price', 15, 2)->default(0);
+                $obTable->timestamps();
+            });
+        }
+        if (! Schema::hasTable('lovata_shopaholic_price_types')) {
+            Schema::create('lovata_shopaholic_price_types', static function (Blueprint $obTable): void {
+                $obTable->increments('id');
+                $obTable->boolean('active')->default(true);
+                $obTable->string('name')->default('');
+                $obTable->string('code')->default('');
+                $obTable->integer('sort_order')->default(0);
+                $obTable->softDeletes();
+                $obTable->timestamps();
+            });
+        }
+
+        DB::table('lovata_shopaholic_currency')->delete();
+        DB::table('lovata_shopaholic_currency')->insert([
+            ['active' => 1, 'is_default' => 1, 'name' => 'Euro', 'code' => 'EUR', 'symbol' => '€', 'rate' => '1', 'sort_order' => 1],
+            ['active' => 1, 'is_default' => 0, 'name' => 'Norwegian Krone', 'code' => 'NOK', 'symbol' => 'kr', 'rate' => '0.085', 'sort_order' => 2],
+        ]);
+
+        \Logingrupa\StoreExtender\Classes\Event\Currency\ExtendCurrencyConversion::ensureSwappedForNonCms();
+        \Lovata\Shopaholic\Classes\Helper\CurrencyHelper::instance()->switchActive('NOK');
+
+        $iProductId = (int) DB::table('lovata_shopaholic_products')->insertGetId([
+            'active' => 1,
+            'name' => 'NOK Gel',
+            'slug' => 'nok-gel',
+        ]);
+        $iOfferRounded = (int) DB::table('lovata_shopaholic_offers')->insertGetId([
+            'active' => 1,
+            'product_id' => $iProductId,
+            'name' => 'NOK Shade',
+            'quantity' => 5,
+        ]);
+        $iOfferEqualRounded = (int) DB::table('lovata_shopaholic_offers')->insertGetId([
+            'active' => 1,
+            'product_id' => $iProductId,
+            'name' => 'NOK Equal Rounded Old',
+            'quantity' => 5,
+        ]);
+
+        // 19.10 / 0.085 = 224.71 -> rounds to 225 kr; 22.00 / 0.085 = 258.82 -> rounds to 259 kr.
+        // 19.10 vs 19.12: 19.10/0.085=224.71->225, 19.12/0.085=224.94->225 (old_price rounds equal -> null).
+        DB::table('lovata_shopaholic_prices')->insert([
+            ['item_id' => $iOfferRounded, 'item_type' => \Lovata\Shopaholic\Models\Offer::class, 'price_type_id' => null, 'price' => 19.10, 'old_price' => 22.00],
+            ['item_id' => $iOfferEqualRounded, 'item_type' => \Lovata\Shopaholic\Models\Offer::class, 'price_type_id' => null, 'price' => 19.10, 'old_price' => 19.12],
+        ]);
+
+        $obSerializer = new \Logingrupa\AgentCommerce\Classes\Adapter\Shopaholic\ShopaholicOfferSerializer();
+        $obPrincipal = \Logingrupa\AgentCommerce\Classes\Security\AgentPrincipal::publicGuest(1, 'shopaholic', 'nok-feed');
+        $obPricing = \Logingrupa\AgentCommerce\Classes\Dto\PricingContext::publicRetail('NOK');
+
+        $obProduct = \Lovata\Shopaholic\Models\Product::query()->with(['preview_image'])->findOrFail($iProductId);
+        foreach ([$iOfferRounded => [225.0, 259.0], $iOfferEqualRounded => [225.0, null]] as $iOfferId => [$fExpectedPrice, $mExpectedOld]) {
+            $obOffer = \Lovata\Shopaholic\Models\Offer::query()->with(['preview_image', 'main_price'])->findOrFail($iOfferId);
+            $arFeedRow = $obSerializer->serializeOfferForFeed($obOffer, $obProduct, $obPrincipal, $obPricing);
+            $arItemRow = $obSerializer->serializeOffer($obOffer, $obProduct, $obPrincipal, $obPricing);
+            $this->assertSame($arItemRow, $arFeedRow);
+            $this->assertSame($fExpectedPrice, $arFeedRow['price']);
+            $this->assertSame($mExpectedOld, $arFeedRow['old_price']);
+        }
+    }
 }
