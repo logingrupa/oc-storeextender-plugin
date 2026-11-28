@@ -2,6 +2,8 @@
 
 use Event;
 use Logingrupa\StoreExtender\Classes\Helper\CurrencyHelperSwapper;
+use Logingrupa\StoreExtender\Classes\Helper\RoundedCurrencyHelper;
+use Lovata\Shopaholic\Classes\Helper\CurrencyHelper;
 
 /**
  * Class ExtendCurrencyConversion
@@ -16,6 +18,8 @@ use Logingrupa\StoreExtender\Classes\Helper\CurrencyHelperSwapper;
  */
 class ExtendCurrencyConversion
 {
+    private static bool $bFormattingRegistered = false;
+
     /**
      * Register a deferred swap that runs after middleware has processed cookies.
      * Must fire on cms.page.beforeDisplay: it precedes layout onInit, so the
@@ -34,10 +38,30 @@ class ExtendCurrencyConversion
             }
             $bSwapped = true;
 
-            $obCurrencyHelper = CurrencyHelperSwapper::swap();
-
-            WholeNumberPriceFormatter::overrideAllItemPriceFormatting($obCurrencyHelper);
+            self::applySwap(true);
         });
+    }
+
+    /**
+     * Ensures non-CMS routes (REST, MCP, CLI feed generation) apply the same
+     * theme default currency and whole-number rounding without queueing cookies.
+     */
+    public static function ensureSwappedForNonCms(): void
+    {
+        if (CurrencyHelper::instance() instanceof RoundedCurrencyHelper && self::$bFormattingRegistered) {
+            return;
+        }
+
+        self::applySwap(false);
+    }
+
+    private static function applySwap(bool $bQueueCookie): void
+    {
+        $obCurrencyHelper = CurrencyHelperSwapper::swap($bQueueCookie);
+        if (!self::$bFormattingRegistered) {
+            self::$bFormattingRegistered = true;
+            WholeNumberPriceFormatter::overrideAllItemPriceFormatting($obCurrencyHelper);
+        }
     }
 
     /**

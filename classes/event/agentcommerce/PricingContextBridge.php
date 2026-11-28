@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Logingrupa\StoreExtender\Classes\Event\AgentCommerce;
 
 use Illuminate\Support\Facades\App;
+use Logingrupa\StoreExtender\Classes\Event\Currency\ExtendCurrencyConversion;
 use Logingrupa\StoreExtender\Classes\Event\Order\OrderAttributionHandler;
 use Logingrupa\StoreExtender\Classes\Helper\ActivePriceHelper;
 use Logingrupa\StoreExtender\Classes\Helper\OrderAttributionContext;
@@ -28,6 +29,10 @@ class PricingContextBridge
      */
     public function subscribe($obEvent): void
     {
+        $obEvent->listen('agentcommerce.request.enterLocale', function (): void {
+            ExtendCurrencyConversion::ensureSwappedForNonCms();
+        });
+
         $obEvent->listen('agentcommerce.pricing.resolveContext', function ($obPrincipal): ?array {
             return $this->resolvePricingContext($obPrincipal);
         });

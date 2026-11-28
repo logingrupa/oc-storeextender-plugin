@@ -32,9 +32,9 @@ class CurrencyHelperSwapper
      *
      * @return RoundedCurrencyHelper
      */
-    public static function swap()
+    public static function swap(bool $bQueueCookie = true)
     {
-        self::applyThemeDefaultCurrency();
+        self::applyThemeDefaultCurrency($bQueueCookie);
 
         CurrencyHelper::forgetInstance();
         RoundedCurrencyHelper::forgetInstance();
@@ -59,10 +59,9 @@ class CurrencyHelperSwapper
 
     /**
      * If no active_currency_code cookie exists and the theme has a
-     * default_currency_code setting, queue the cookie so CurrencyHelper
-     * picks it up on init().
+     * default_currency_code setting, apply it so CurrencyHelper picks it up on init().
      */
-    protected static function applyThemeDefaultCurrency()
+    protected static function applyThemeDefaultCurrency(bool $bQueueCookie = true)
     {
         $sExistingCookie = Cookie::get('active_currency_code');
 
@@ -83,7 +82,9 @@ class CurrencyHelperSwapper
 
         $sDefaultCurrencyCode = strtoupper(trim($sDefaultCurrencyCode));
 
-        Cookie::queue('active_currency_code', $sDefaultCurrencyCode, 1440);
+        if ($bQueueCookie) {
+            Cookie::queue('active_currency_code', $sDefaultCurrencyCode, 1440);
+        }
 
         request()->cookies->set('active_currency_code', $sDefaultCurrencyCode);
     }
