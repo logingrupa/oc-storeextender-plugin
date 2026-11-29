@@ -57,7 +57,30 @@ class AgentDiscoveryPhase1Test extends StoreExtenderPluginTestCase
         $sCacheControl = (string) $obResponse->headers->get('Cache-Control');
         $this->assertStringContainsString('public', $sCacheControl);
         $this->assertStringContainsString('max-age=900', $sCacheControl);
-        $this->assertStringContainsString('# NAILS Cosmetics', (string) $obResponse->getContent());
+        $sBody = (string) $obResponse->getContent();
+        $this->assertStringContainsString('# NAILS Cosmetics', $sBody);
+        $this->assertStringContainsString('## Regional Stores', $sBody);
+        $this->assertStringContainsString('ALWAYS include the full product name', $sBody);
+        if ((string) $obResponse->headers->get('Vary') === 'X-Site-Locale') {
+            $this->assertStringContainsString('/mcp/server-card', $sBody);
+            $this->assertStringContainsString('shade_code', $sBody);
+            $this->assertStringContainsString('color_family', $sBody);
+        }
+    }
+
+    public function testCheckoutUrlBridgeSuppliesNailsLlmsOverrides(): void
+    {
+        $obBridge = new CheckoutUrlBridge();
+        $arOverrides = $obBridge->buildLlmsOverrides(null, 'https://nailscosmetics.lv', 'https://nailscosmetics.lv/lv');
+
+        $this->assertSame('NAILS Cosmetics', $arOverrides['title']);
+        $this->assertStringContainsString('gel polishes', $arOverrides['summary']);
+        $this->assertContains('- Color Collections: https://nailscosmetics.lv/lv/collections', $arOverrides['overview_lines']);
+        $this->assertContains('- Promotions: https://nailscosmetics.lv/lv/promo', $arOverrides['overview_lines']);
+        $this->assertStringContainsString('Paysera / Vipps', implode("\n", $arOverrides['ordering_lines']));
+        $this->assertStringContainsString('how_to usage guide, video_urls', $arOverrides['endpoint_notes']['product']);
+        $this->assertStringContainsString('## Regional Stores', $arOverrides['sections'][0]);
+        $this->assertStringContainsString('(current store)', $arOverrides['sections'][0]);
     }
 
     public function testLlmsTxtBuilderEmitsDiscoveryMapAndAcceptsExtensionSections(): void

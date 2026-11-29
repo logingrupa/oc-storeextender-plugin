@@ -46,6 +46,10 @@ class ColorLookupBridge
      */
     public function subscribe($obEvent): void
     {
+        $obEvent->listen('agentcommerce.lookup.allowedKeys', static function (): array {
+            return self::lookupAllowedKeySchemas();
+        });
+
         $obEvent->listen('agentcommerce.lookup.extendFilters', function ($arCriteria): ?array {
             if (!is_array($arCriteria)) {
                 return null;
@@ -61,6 +65,36 @@ class ColorLookupBridge
 
             return $this->enrichVariantPayload($obOffer, $obProduct instanceof Product ? $obProduct : null);
         });
+    }
+
+    /**
+     * Registers NAILS Cosmetics shade/color lookup keys and JSON schemas with AgentCommerce.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    public static function lookupAllowedKeySchemas(): array
+    {
+        return [
+            'shade_code' => [
+                'type' => 'string',
+                'description' => 'Exact shade code (e.g. "1007", "F1007", "DISCO 30").',
+            ],
+            'color_family' => [
+                'oneOf' => [
+                    ['type' => 'string'],
+                    ['type' => 'array', 'items' => ['type' => 'string']],
+                ],
+                'description' => 'Color family name or multilingual synonym (e.g. "red", "nude", "sarkans", "green").',
+            ],
+            'hex' => [
+                'type' => 'string',
+                'description' => 'Target 6-digit hex color (e.g. "#D00000") ranked by CIELAB Delta-E.',
+            ],
+            'max_color_distance' => [
+                'type' => 'number',
+                'description' => 'Maximum CIELAB CIE76 Delta-E distance for hex search (default 35, max 200).',
+            ],
+        ];
     }
 
     /**

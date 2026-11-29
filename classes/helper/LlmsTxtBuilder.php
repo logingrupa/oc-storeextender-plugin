@@ -63,6 +63,7 @@ final class LlmsTxtBuilder
             '## Ordering & Product Variants',
             '- Products with multiple shades use distinct purchasable offer IDs (`SKU-{product_id}-{offer_id}`).',
             '- Always confirm exact offer ID / shade name, price, currency, and stock availability before checkout.',
+            '- When presenting options or asking the shopper to choose a shade, ALWAYS include the full product name (`product.name`) alongside the shade code, price, and swatch image — never show bare shade codes alone.',
             '- Online payments (Paysera / Vipps) require human confirmation (PSD2/SCA); bank transfer and invoice orders are supported for eligible B2B accounts.',
             '- Chat formatting: use clean Markdown (avoid raw HTML) and render `swatch_image` (for shades) or `image` (for products) as Markdown images (`![Name](url)`) alongside product links in chat clients that support images.',
         ]);
@@ -102,7 +103,7 @@ final class LlmsTxtBuilder
     /**
      * @return list<string>
      */
-    private static function regionalStoreLines(string $sActiveOrigin): array
+    public static function regionalStoreLines(string $sActiveOrigin): array
     {
         $sActiveHost = strtolower((string) parse_url($sActiveOrigin, PHP_URL_HOST));
         $arLines = [

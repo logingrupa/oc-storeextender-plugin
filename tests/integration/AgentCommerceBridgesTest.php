@@ -523,4 +523,19 @@ class AgentCommerceBridgesTest extends StoreExtenderPluginTestCase
         $this->assertSame([$iShadeOnlyOfferId], $arMatchF1007['offer_ids']);
         $this->assertSame(['shade_code' => 'F1007'], $arMatchF1007['meta'][$iShadeOnlyOfferId]);
     }
+
+    public function testColorLookupBridgeRegistersAllowedLookupSchemasViaEvent(): void
+    {
+        $obDispatcher = new \October\Rain\Events\Dispatcher();
+        (new ColorLookupBridge())->subscribe($obDispatcher);
+
+        $arResponses = $obDispatcher->dispatch('agentcommerce.lookup.allowedKeys');
+        $this->assertCount(1, $arResponses);
+        $arSchemas = $arResponses[0];
+        $this->assertArrayHasKey('shade_code', $arSchemas);
+        $this->assertArrayHasKey('color_family', $arSchemas);
+        $this->assertArrayHasKey('hex', $arSchemas);
+        $this->assertArrayHasKey('max_color_distance', $arSchemas);
+        $this->assertArrayHasKey('oneOf', $arSchemas['color_family']);
+    }
 }
