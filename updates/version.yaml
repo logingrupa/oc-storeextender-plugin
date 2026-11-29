@@ -399,3 +399,5 @@
   - 'Eliminate mixed-language doubled offer names on translated storefronts (e.g. .no Norwegian product title + English 1C offer name) in ColorLookupBridge::resolveLocalizedOfferName() while preserving bare shade composition, guard legacy CheckoutUrlBridge::buildLlmsAgentSection() with PluginManager::exists() when AgentCommerce is disabled, and align active vs fallback /llms.txt test assertions.'
 2.0.145:
   - 'Declare strict 6-digit hex JSON Schema pattern (^#?[0-9A-Fa-f]{6}$) on ColorLookupBridge::lookupAllowedKeySchemas() so AgentCommerce v1.5.0 rejects malformed hex values cleanly across GET, POST, and MCP.'
+2.0.146:
+  - 'Add ProformaInvoiceData view-model helper and shared OrderAddressFormatter (reused by Order Complete and Proforma), align BankTransferDetails::isLegalPerson() with seller entity selection, expose order_proforma_data() and order_shipping_lines() Twig functions, and add 5-locale lang/*/order_proforma.php translations.'

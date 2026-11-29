@@ -691,6 +691,8 @@ class Plugin extends PluginBase
                 // Order page: where the order stands with its payment, and the bank details
                 'order_payment_state' => [OrderPageData::class, 'paymentState'],
                 'order_bank_details' => [OrderPageData::class, 'bankDetails'],
+                'order_proforma_data' => [OrderPageData::class, 'proformaData'],
+                'order_shipping_lines' => [OrderPageData::class, 'shippingLines'],
                 // Saved Shopaholic UserAddress rows (shipping + billing) for My Account and Checkout
                 'user_saved_addresses' => [UserAddressHelper::class, 'getCheckoutAddresses'],
                 // Authoritative cart overstock check shared by checkout UI and order validation

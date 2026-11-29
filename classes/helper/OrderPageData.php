@@ -33,6 +33,32 @@ class OrderPageData
     }
 
     /**
+     * Twig: order_proforma_data(obOrder)
+     * @param OrderItem $obOrder
+     * @return array see ProformaInvoiceData::forOrder()
+     */
+    public static function proformaData($obOrder): array
+    {
+        if (!$obOrder instanceof OrderItem) {
+            throw new \InvalidArgumentException('Expected a loaded OrderItem, got '.get_debug_type($obOrder));
+        }
+
+        return ProformaInvoiceData::forOrder($obOrder);
+    }
+
+    /**
+     * Twig: order_shipping_lines(obOrder)
+     * @param OrderItem|Order $mOrder
+     * @return array<int, string>
+     */
+    public static function shippingLines($mOrder): array
+    {
+        $obModel = self::toModel($mOrder);
+
+        return OrderAddressFormatter::shippingLines(is_array($obModel->property) ? $obModel->property : []);
+    }
+
+    /**
      * @param OrderItem|Order $mOrder
      * @return Order
      */

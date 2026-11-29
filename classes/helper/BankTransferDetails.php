@@ -30,13 +30,26 @@ class BankTransferDetails
     const LABEL_TAG_LIST = ['strong', 'b'];
 
     /**
+     * Whether an order is billed to the shop's secondary (legal-person) entity.
+     * Shared by BankTransferDetails and ProformaInvoiceData so Seller and Bank
+     * transfer instructions never disagree on which legal entity is billing.
+     *
+     * @param  Order  $obOrder
+     * @return bool
+     */
+    public static function isLegalPerson(Order $obOrder): bool
+    {
+        return array_get((array) $obOrder->property, 'account_type') === self::LEGAL_PERSON;
+    }
+
+    /**
      * @param Order $obOrder
      * @return array list of ['label' => string, 'value' => string, 'copy' => string]
      */
     public static function forOrder(Order $obOrder): array
     {
         $arPrimaryRowList = self::parse((string) ThemeVariable::get(self::THEME_KEY));
-        if (array_get((array) $obOrder->property, 'account_type') !== self::LEGAL_PERSON) {
+        if (!self::isLegalPerson($obOrder)) {
             return $arPrimaryRowList;
         }
 
