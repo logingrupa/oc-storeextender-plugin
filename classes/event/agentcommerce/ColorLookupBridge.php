@@ -63,7 +63,13 @@ class ColorLookupBridge
                 return [];
             }
 
-            return $this->enrichVariantPayload($obOffer, $obProduct instanceof Product ? $obProduct : null);
+            $arExtra = $this->enrichVariantPayload($obOffer, $obProduct instanceof Product ? $obProduct : null);
+            $sCleanName = self::resolveLocalizedOfferName($arPayload);
+            if ($sCleanName !== null) {
+                $arExtra['name'] = $sCleanName;
+            }
+
+            return $arExtra;
         });
     }
 
@@ -95,6 +101,54 @@ class ColorLookupBridge
                 'description' => 'Maximum CIELAB CIE76 Delta-E distance for hex search (default 35, max 200).',
             ],
         ];
+    }
+
+    /**
+     * Prevents mixed-language doubled names on 1C offers whose Offer.name already carries an English
+     * product title while Product.name is translated (e.g. Norwegian Product + English "Title (Shade)").
+     *
+     * @param  array<string, mixed>  $arPayload
+     */
+    public static function resolveLocalizedOfferName(array $arPayload): ?string
+    {
+        $sProductName = is_string($arPayload['product_name'] ?? null) ? trim($arPayload['product_name']) : '';
+        $sVariantName = is_string($arPayload['variant_name'] ?? null) ? trim($arPayload['variant_name']) : '';
+        $sComposedName = is_string($arPayload['name'] ?? null) ? trim($arPayload['name']) : '';
+
+        if ($sProductName === '' || $sVariantName === '' || $sComposedName !== $sProductName . ' — ' . $sVariantName) {
+            return null;
+        }
+
+        if (
+            preg_match('/\A(.+?)\s*(\([^()]+(?:\([^()]*\)[^()]*)*\))\z/u', $sVariantName, $arMatches) === 1
+            && mb_strlen(trim($arMatches[1]), 'UTF-8') >= 8
+        ) {
+            return $sProductName . ' ' . trim($arMatches[2]);
+        }
+
+        if (preg_match('/\b\d+(?:[.,]\d+)?\s*(?:ml|g|gr|l|kg|mm|cm|oz|pcs|stk)\b/iu', $sVariantName) === 1) {
+            $arProductTokens = self::meaningfulTokens($sProductName);
+            $arVariantTokens = self::meaningfulTokens($sVariantName);
+            if (count(array_intersect($arProductTokens, $arVariantTokens)) >= 2) {
+                return $sProductName;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function meaningfulTokens(string $sText): array
+    {
+        $sNormalized = mb_strtolower((string) preg_replace('/[^\p{L}\p{N}]+/u', ' ', $sText), 'UTF-8');
+        $arTokens = preg_split('/\s+/u', trim($sNormalized)) ?: [];
+
+        return array_values(array_unique(array_filter(
+            $arTokens,
+            static fn (string $sToken): bool => mb_strlen($sToken, 'UTF-8') >= 3
+        )));
     }
 
     /**

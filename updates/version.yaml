@@ -395,3 +395,5 @@
   - 'Add Markdown chat formatting guidance to /llms.txt (LlmsTxtBuilder) instructing AI chat clients that support images to use clean Markdown (avoiding raw HTML) and render swatch_image / image URLs as Markdown images alongside product links.'
 2.0.143:
   - 'Hand off /llms.txt route ownership to active Logingrupa.AgentCommerce v1.4.0+ (keeping guarded fallback when disabled/downgraded), contribute NAILS Cosmetics overrides (title, summary, collections/promo, Regional Stores, Paysera/Vipps, how_to/video_urls) via agentcommerce.llms_txt.extend, register NAILS color/shade lookup schemas via agentcommerce.lookup.allowedKeys in ColorLookupBridge, and require full product names alongside shade codes in AI choices.'
+2.0.144:
+  - 'Eliminate mixed-language doubled offer names on translated storefronts (e.g. .no Norwegian product title + English 1C offer name) in ColorLookupBridge::resolveLocalizedOfferName() while preserving bare shade composition, guard legacy CheckoutUrlBridge::buildLlmsAgentSection() with PluginManager::exists() when AgentCommerce is disabled, and align active vs fallback /llms.txt test assertions.'

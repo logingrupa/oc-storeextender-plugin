@@ -112,7 +112,11 @@ class CheckoutUrlBridge
         ?bool $bSupportsV131Capabilities = null
     ): ?string {
         $sSettingsClass = 'Logingrupa\\AgentCommerce\\Models\\Settings';
-        if (!class_exists($sSettingsClass) || !method_exists($sSettingsClass, 'lookupForSite')) {
+        if (
+            !\System\Classes\PluginManager::instance()->exists('Logingrupa.AgentCommerce')
+            || !class_exists($sSettingsClass)
+            || !method_exists($sSettingsClass, 'lookupForSite')
+        ) {
             return null;
         }
 

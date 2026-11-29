@@ -60,11 +60,13 @@ class AgentDiscoveryPhase1Test extends StoreExtenderPluginTestCase
         $sBody = (string) $obResponse->getContent();
         $this->assertStringContainsString('# NAILS Cosmetics', $sBody);
         $this->assertStringContainsString('## Regional Stores', $sBody);
-        $this->assertStringContainsString('ALWAYS include the full product name', $sBody);
         if ((string) $obResponse->headers->get('Vary') === 'X-Site-Locale') {
+            $this->assertStringContainsString('ALWAYS display the full offer `name`', $sBody);
             $this->assertStringContainsString('/mcp/server-card', $sBody);
             $this->assertStringContainsString('shade_code', $sBody);
             $this->assertStringContainsString('color_family', $sBody);
+        } else {
+            $this->assertStringContainsString('ALWAYS include the full product name', $sBody);
         }
     }
 

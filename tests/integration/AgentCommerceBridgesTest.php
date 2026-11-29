@@ -538,4 +538,36 @@ class AgentCommerceBridgesTest extends StoreExtenderPluginTestCase
         $this->assertArrayHasKey('max_color_distance', $arSchemas);
         $this->assertArrayHasKey('oneOf', $arSchemas['color_family']);
     }
+
+    public function testColorLookupBridgeNormalizesMixedLanguage1cOfferNamesWithoutTouchingBareCodes(): void
+    {
+        // Norwegian product + English 1C title with shade -> clean localized Norwegian product + (shade).
+        $this->assertSame(
+            'Vintage designfolie (New-08)',
+            ColorLookupBridge::resolveLocalizedOfferName([
+                'product_name' => 'Vintage designfolie',
+                'variant_name' => 'Vintage Design Foil for Nails (New-08)',
+                'name' => 'Vintage designfolie — Vintage Design Foil for Nails (New-08)',
+            ])
+        );
+
+        // Single-offer unit/typo mismatch -> clean localized product_name.
+        $this->assertSame(
+            'Mysterium Ultra Bonds, 15ml',
+            ColorLookupBridge::resolveLocalizedOfferName([
+                'product_name' => 'Mysterium Ultra Bonds, 15ml',
+                'variant_name' => 'Mysterium Ultra Bond, 15 ml',
+                'name' => 'Mysterium Ultra Bonds, 15ml — Mysterium Ultra Bond, 15 ml',
+            ])
+        );
+
+        // Bare shade code stays untouched (null => keeps AgentCommerce's composed full name).
+        $this->assertNull(
+            ColorLookupBridge::resolveLocalizedOfferName([
+                'product_name' => 'Quick Polish LED/UV, 12ml',
+                'variant_name' => '479Q',
+                'name' => 'Quick Polish LED/UV, 12ml — 479Q',
+            ])
+        );
+    }
 }
