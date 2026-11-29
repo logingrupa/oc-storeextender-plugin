@@ -535,6 +535,7 @@ class AgentCommerceBridgesTest extends StoreExtenderPluginTestCase
         $this->assertArrayHasKey('shade_code', $arSchemas);
         $this->assertArrayHasKey('color_family', $arSchemas);
         $this->assertArrayHasKey('hex', $arSchemas);
+        $this->assertSame('^#?[0-9A-Fa-f]{6}$', $arSchemas['hex']['pattern']);
         $this->assertArrayHasKey('max_color_distance', $arSchemas);
         $this->assertArrayHasKey('oneOf', $arSchemas['color_family']);
     }

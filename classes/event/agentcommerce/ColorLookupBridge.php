@@ -94,7 +94,8 @@ class ColorLookupBridge
             ],
             'hex' => [
                 'type' => 'string',
-                'description' => 'Target 6-digit hex color (e.g. "#D00000") ranked by CIELAB Delta-E.',
+                'pattern' => '^#?[0-9A-Fa-f]{6}$',
+                'description' => 'Target 6-digit hex color (e.g. "D00000" on GET or "#D00000" on POST/MCP) ranked by CIELAB Delta-E.',
             ],
             'max_color_distance' => [
                 'type' => 'number',

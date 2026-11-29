@@ -397,3 +397,5 @@
   - 'Hand off /llms.txt route ownership to active Logingrupa.AgentCommerce v1.4.0+ (keeping guarded fallback when disabled/downgraded), contribute NAILS Cosmetics overrides (title, summary, collections/promo, Regional Stores, Paysera/Vipps, how_to/video_urls) via agentcommerce.llms_txt.extend, register NAILS color/shade lookup schemas via agentcommerce.lookup.allowedKeys in ColorLookupBridge, and require full product names alongside shade codes in AI choices.'
 2.0.144:
   - 'Eliminate mixed-language doubled offer names on translated storefronts (e.g. .no Norwegian product title + English 1C offer name) in ColorLookupBridge::resolveLocalizedOfferName() while preserving bare shade composition, guard legacy CheckoutUrlBridge::buildLlmsAgentSection() with PluginManager::exists() when AgentCommerce is disabled, and align active vs fallback /llms.txt test assertions.'
+2.0.145:
+  - 'Declare strict 6-digit hex JSON Schema pattern (^#?[0-9A-Fa-f]{6}$) on ColorLookupBridge::lookupAllowedKeySchemas() so AgentCommerce v1.5.0 rejects malformed hex values cleanly across GET, POST, and MCP.'
