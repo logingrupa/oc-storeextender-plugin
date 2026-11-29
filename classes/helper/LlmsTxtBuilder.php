@@ -64,6 +64,7 @@ final class LlmsTxtBuilder
             '- Products with multiple shades use distinct purchasable offer IDs (`SKU-{product_id}-{offer_id}`).',
             '- Always confirm exact offer ID / shade name, price, currency, and stock availability before checkout.',
             '- Online payments (Paysera / Vipps) require human confirmation (PSD2/SCA); bank transfer and invoice orders are supported for eligible B2B accounts.',
+            '- Chat formatting: use clean Markdown (avoid raw HTML) and render `swatch_image` (for shades) or `image` (for products) as Markdown images (`![Name](url)`) alongside product links in chat clients that support images.',
         ]);
 
         $arExtraSections = Event::dispatch(self::EVENT_EXTEND_SECTIONS, [$obPrimarySite, $sRootOrigin]);

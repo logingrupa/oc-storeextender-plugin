@@ -73,6 +73,8 @@ class AgentDiscoveryPhase1Test extends StoreExtenderPluginTestCase
         $this->assertStringContainsString('https://nailscosmetics.lt', $sBody);
         $this->assertStringContainsString('https://nailscosmetics.no', $sBody);
         $this->assertStringContainsString('SKU-{product_id}-{offer_id}', $sBody);
+        $this->assertStringContainsString('Chat formatting: use clean Markdown', $sBody);
+        $this->assertStringContainsString('swatch_image', $sBody);
         $this->assertStringContainsString('## Agent API', $sBody);
         $this->assertStringContainsString('- MCP: /mcp', $sBody);
     }
