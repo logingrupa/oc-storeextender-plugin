@@ -16,6 +16,13 @@ final class LlmsTxtBuilder
 {
     public const EVENT_EXTEND_SECTIONS = 'storeextender.llms_txt.extend';
 
+    /** @var array<string, string> */
+    private const REGIONAL_STORE_LABELS = [
+        'https://nailscosmetics.lv' => 'Latvia / EU (EUR)',
+        'https://nailscosmetics.lt' => 'Lithuania (EUR)',
+        'https://nailscosmetics.no' => 'Norway (NOK)',
+    ];
+
     public static function build(): string
     {
         $arEnabledSites = self::enabledSites();
@@ -51,7 +58,7 @@ final class LlmsTxtBuilder
             }
         }
 
-        $arLines = array_merge($arLines, [
+        $arLines = array_merge($arLines, self::regionalStoreLines($sRootOrigin), [
             '',
             '## Ordering & Product Variants',
             '- Products with multiple shades use distinct purchasable offer IDs (`SKU-{product_id}-{offer_id}`).',
@@ -89,6 +96,29 @@ final class LlmsTxtBuilder
         }
 
         return array_merge($arPrimary, $arSecondary);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function regionalStoreLines(string $sActiveOrigin): array
+    {
+        $sActiveHost = strtolower((string) parse_url($sActiveOrigin, PHP_URL_HOST));
+        $arLines = [
+            '',
+            '## Regional Stores',
+            '- Choose the store matching the shopper shipping country; each regional store has its own `/llms.txt`, stock, currency, shipping, and enabled AI endpoints:',
+        ];
+
+        foreach (SiblingShopSitemap::CROSS_DOMAIN_LIST as $sOrigin) {
+            $sNormalizedOrigin = rtrim($sOrigin, '/');
+            $sHost = strtolower((string) parse_url($sNormalizedOrigin, PHP_URL_HOST));
+            $sLabel = self::REGIONAL_STORE_LABELS[$sNormalizedOrigin] ?? $sHost;
+            $sCurrent = $sActiveHost !== '' && $sHost === $sActiveHost ? ' (current store)' : '';
+            $arLines[] = sprintf('- %s: %s (%s/llms.txt)%s', $sLabel, $sNormalizedOrigin, $sNormalizedOrigin, $sCurrent);
+        }
+
+        return $arLines;
     }
 
     private static function extractOrigin(string $sUrl): string

@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Logingrupa\StoreExtender\Classes\Color\ColorMapRepository;
 use Logingrupa\StoreExtender\Classes\Event\AgentCommerce\ColorLookupBridge;
+use Logingrupa\StoreExtender\Classes\Event\AgentCommerce\ProductContentBridge;
 use Logingrupa\StoreExtender\Classes\Event\AgentCommerce\ShippingBridge;
 use Logingrupa\StoreExtender\Classes\Pickup\PickupPointRepository;
 use Lovata\Shopaholic\Classes\Store\OfferListStore;
@@ -328,5 +329,144 @@ class AgentCommerceBridgesTest extends StoreExtenderPluginTestCase
             $this->assertSame($fExpectedPrice, $arFeedRow['price']);
             $this->assertSame($mExpectedOld, $arFeedRow['old_price']);
         }
+    }
+
+    public function testProductContentBridgeFailsClosedOnLegacyAndSearchViewsAndEmitsCleanDetailContent(): void
+    {
+        $obProduct = new \Lovata\Shopaholic\Models\Product();
+        $obProduct->setRawAttributes([
+            'id' => 42,
+            'name' => 'Gel Polish UV/LED',
+            'slug' => 'gel-polish-uv-led',
+            'how_to' => '<p>Prep the nail plate.</p><ul><li>Apply base coat.</li><li>Cure 60s in UV/LED lamp.</li></ul>',
+            'video_link' => 'bUrqFbe8Ois&t=172s, dQw4w9WgXcQ',
+            'warning' => "**Professional use only.**\n\nKeep away from heat.",
+            'ingredients' => '<p>Acrylates Copolymer,&nbsp;HEMA</p>',
+        ]);
+
+        // Use an isolated event dispatcher so we test the real subscriber signature cleanly.
+        $obDispatcher = new \October\Rain\Events\Dispatcher();
+        (new ProductContentBridge())->subscribe($obDispatcher);
+
+        // Legacy 4-arg dispatch (AgentCommerce v1.2.0 rollback skew) must fail closed.
+        $arLegacyResponses = $obDispatcher->dispatch('agentcommerce.product.extendPayload', [
+            ['id' => 42],
+            $obProduct,
+            null,
+            null,
+        ]);
+        $this->assertSame([[]], $arLegacyResponses);
+
+        // Explicit search view must emit nothing (zero context bloat).
+        $arSearchResponses = $obDispatcher->dispatch('agentcommerce.product.extendPayload', [
+            ['id' => 42],
+            $obProduct,
+            null,
+            null,
+            'search',
+        ]);
+        $this->assertSame([[]], $arSearchResponses);
+
+        // Explicit detail view emits cleaned plain-text usage, normalized video URLs, warning, and ingredients.
+        $arDetailResponses = $obDispatcher->dispatch('agentcommerce.product.extendPayload', [
+            ['id' => 42],
+            $obProduct,
+            null,
+            null,
+            'detail',
+        ]);
+        $this->assertCount(1, $arDetailResponses);
+        $arExtra = $arDetailResponses[0];
+
+        $this->assertSame(
+            'Prep the nail plate. Apply base coat. Cure 60s in UV/LED lamp.',
+            $arExtra['how_to']
+        );
+        $this->assertSame([
+            'https://www.youtube.com/watch?v=bUrqFbe8Ois',
+            'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+        ], $arExtra['video_urls']);
+        $this->assertSame('Professional use only. Keep away from heat.', $arExtra['warning']);
+        $this->assertSame('Acrylates Copolymer, HEMA', $arExtra['ingredients']);
+
+        // Empty attributes must be omitted entirely rather than serialized as empty strings/arrays.
+        $obEmptyProduct = new \Lovata\Shopaholic\Models\Product();
+        $obEmptyProduct->setRawAttributes([
+            'id' => 43,
+            'how_to' => '   ',
+            'video_link' => '',
+            'warning' => null,
+            'ingredients' => '<p></p>',
+        ]);
+        $arEmptyResponses = $obDispatcher->dispatch('agentcommerce.product.extendPayload', [
+            ['id' => 43],
+            $obEmptyProduct,
+            null,
+            null,
+            'detail',
+        ]);
+        $this->assertSame([[]], $arEmptyResponses);
+    }
+
+    public function testProductContentBridgeParsesAllRealVideoLinkFormatsAndRejectsProse(): void
+    {
+        // Single bare ID
+        $this->assertSame(
+            ['https://www.youtube.com/watch?v=dQw4w9WgXcQ'],
+            ProductContentBridge::parseVideoUrls('dQw4w9WgXcQ')
+        );
+
+        // Comma-separated IDs with deduplication & whitespace
+        $this->assertSame(
+            [
+                'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+                'https://www.youtube.com/watch?v=bUrqFbe8Ois',
+            ],
+            ProductContentBridge::parseVideoUrls(" dQw4w9WgXcQ , bUrqFbe8Ois , dQw4w9WgXcQ ")
+        );
+
+        // Newline-separated and space-separated bare IDs
+        $this->assertSame(
+            [
+                'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+                'https://www.youtube.com/watch?v=bUrqFbe8Ois',
+                'https://www.youtube.com/watch?v=AbCdEfGhIjK',
+            ],
+            ProductContentBridge::parseVideoUrls("dQw4w9WgXcQ bUrqFbe8Ois\nAbCdEfGhIjK")
+        );
+
+        // Bare ID with timestamp suffix (`&t=172s`)
+        $this->assertSame(
+            ['https://www.youtube.com/watch?v=bUrqFbe8Ois'],
+            ProductContentBridge::parseVideoUrls('bUrqFbe8Ois&t=172s')
+        );
+
+        // Full watch, shorts, embed, live, and youtu.be URLs
+        $this->assertSame(
+            [
+                'https://www.youtube.com/watch?v=11111111111',
+                'https://www.youtube.com/watch?v=22222222222',
+                'https://www.youtube.com/watch?v=33333333333',
+                'https://www.youtube.com/watch?v=44444444444',
+                'https://www.youtube.com/watch?v=55555555555',
+            ],
+            ProductContentBridge::parseVideoUrls(implode("\n", [
+                'https://www.youtube.com/watch?feature=share&v=11111111111&t=30',
+                'https://m.youtube.com/shorts/22222222222?feature=share',
+                'https://www.youtube.com/embed/33333333333',
+                'https://youtube.com/live/44444444444',
+                'https://youtu.be/55555555555?si=abc',
+            ]))
+        );
+
+        // Prose sentences containing 11-letter words ("information", Latvian prose) must yield []
+        $this->assertSame([], ProductContentBridge::parseVideoUrls('Product information available here'));
+        $this->assertSame([], ProductContentBridge::parseVideoUrls('Skatīt video pamācību mūsu mājaslapā'));
+
+        // Prose containing an explicit YouTube URL keeps ONLY the explicit URL, not 11-letter words
+        $this->assertSame(
+            ['https://www.youtube.com/watch?v=dQw4w9WgXcQ'],
+            ProductContentBridge::parseVideoUrls('More information at https://youtu.be/dQw4w9WgXcQ today')
+        );
     }
 }

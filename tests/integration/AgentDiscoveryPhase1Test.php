@@ -9,6 +9,7 @@ require_once __DIR__ . '/../doubles/ShopLayoutDoubles.php';
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Logingrupa\StoreExtender\Classes\Event\AgentCommerce\CheckoutUrlBridge;
 use Logingrupa\StoreExtender\Classes\Helper\ActivePriceHelper;
 use Logingrupa\StoreExtender\Classes\Helper\ItemCacheResetter;
 use Logingrupa\StoreExtender\Classes\Helper\LlmsTxtBuilder;
@@ -67,9 +68,61 @@ class AgentDiscoveryPhase1Test extends StoreExtenderPluginTestCase
 
         $this->assertStringContainsString('# NAILS Cosmetics', $sBody);
         $this->assertStringContainsString('Sitemap:', $sBody);
+        $this->assertStringContainsString('## Regional Stores', $sBody);
+        $this->assertStringContainsString('https://nailscosmetics.lv', $sBody);
+        $this->assertStringContainsString('https://nailscosmetics.lt', $sBody);
+        $this->assertStringContainsString('https://nailscosmetics.no', $sBody);
         $this->assertStringContainsString('SKU-{product_id}-{offer_id}', $sBody);
         $this->assertStringContainsString('## Agent API', $sBody);
         $this->assertStringContainsString('- MCP: /mcp', $sBody);
+    }
+
+    public function testLlmsTxtRegionalStoresTagsActiveProdOriginOnly(): void
+    {
+        $obMethod = new ReflectionMethod(LlmsTxtBuilder::class, 'regionalStoreLines');
+        $obMethod->setAccessible(true);
+
+        $sLvLines = implode("\n", $obMethod->invoke(null, 'https://nailscosmetics.lv'));
+        $this->assertStringContainsString('Latvia / EU (EUR): https://nailscosmetics.lv (https://nailscosmetics.lv/llms.txt) (current store)', $sLvLines);
+        $this->assertStringContainsString('Lithuania (EUR): https://nailscosmetics.lt (https://nailscosmetics.lt/llms.txt)', $sLvLines);
+        $this->assertStringNotContainsString('nailscosmetics.lt/llms.txt) (current store)', $sLvLines);
+        $this->assertStringContainsString('Norway (NOK): https://nailscosmetics.no (https://nailscosmetics.no/llms.txt)', $sLvLines);
+
+        // Non-production hosts (e.g. nc.test) must never false-tag any regional store as current.
+        $sDevLines = implode("\n", $obMethod->invoke(null, 'https://nc.test'));
+        $this->assertStringNotContainsString('(current store)', $sDevLines);
+    }
+
+    public function testCheckoutUrlBridgeEmitsStatelessMcpNoteAndGatesV13Capabilities(): void
+    {
+        if (! class_exists(\Logingrupa\AgentCommerce\Models\Settings::class)) {
+            $this->markTestSkipped('AgentCommerce plugin not installed.');
+        }
+
+        \Logingrupa\AgentCommerce\Models\Settings::set([
+            'feed_enabled' => true,
+            'catalog_api_enabled' => true,
+            'handoff_enabled' => true,
+            'mcp_enabled' => true,
+        ]);
+
+        $obBridge = new CheckoutUrlBridge();
+
+        $sV13Section = (string) $obBridge->buildLlmsAgentSection(null, 'https://nailscosmetics.lv', true);
+        $this->assertStringContainsString('how_to usage guide, video_urls, warning, ingredients', $sV13Section);
+        $this->assertStringContainsString('category_slug, color_family, hex', $sV13Section);
+        $this->assertStringContainsString('POST https://nailscosmetics.lv/mcp (stateless; tools/call requires no Mcp-Session-Id header)', $sV13Section);
+
+        // Mixed-version rollback gate: when v1.3 capability flag is false, omit v1.3-only hints.
+        $sV12Section = (string) $obBridge->buildLlmsAgentSection(null, 'https://nailscosmetics.lv', false);
+        $this->assertStringNotContainsString('how_to usage guide', $sV12Section);
+        $this->assertStringNotContainsString('category_slug', $sV12Section);
+        $this->assertStringContainsString('POST https://nailscosmetics.lv/mcp (stateless; tools/call requires no Mcp-Session-Id header)', $sV12Section);
+
+        // When MCP is disabled, /mcp must not be advertised.
+        \Logingrupa\AgentCommerce\Models\Settings::set(['mcp_enabled' => false]);
+        $sNoMcpSection = (string) $obBridge->buildLlmsAgentSection(null, 'https://nailscosmetics.lv', true);
+        $this->assertStringNotContainsString('/mcp', $sNoMcpSection);
     }
 
     public function testOfferSheetResolvesPrimaryColorFamilyOverCollectionGroup(): void

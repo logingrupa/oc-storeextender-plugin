@@ -387,3 +387,5 @@
   - 'Make non-CMS AgentCommerce currency swap deterministic per site: ignore incoming active_currency_code cookies and re-apply RoundedCurrencyHelper/PriceHelper on every site context switch for multi-site feeds.'
 2.0.139:
   - 'Add HandoffBrandingBridge branding AgentCommerce Checkout Handoff pages in the NAI_S 0px editorial funnel design system (WCAG AAA #101410/#96ca4f palette, logo.webp, favicon.svg, auth/login sign-in link, storefront-matched WholeNumberPriceFormatter::formatForCurrency), add SLOT_SWATCH to ImageWarmer::PRODUCT_PREVIEW_SLOT_LIST, and add warm product preview fallback in ColorLookupBridge.'
+2.0.140:
+  - 'Add ProductContentBridge exposing localized plain-text how_to, normalized YouTube video_urls, Markdown-cleaned warning, and ingredients strictly on AgentCommerce detail views (fail-closed on search and legacy 4-arg dispatches), add compact Regional Stores directory with current-store marker to /llms.txt, and document stateless MCP and version-gated v1.3.0 category_slug/detail capabilities in CheckoutUrlBridge.'

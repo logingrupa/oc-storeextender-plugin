@@ -45,8 +45,11 @@ class CheckoutUrlBridge
         });
     }
 
-    private function buildLlmsAgentSection(?SiteDefinition $obSite, string $sRootOrigin = ''): ?string
-    {
+    public function buildLlmsAgentSection(
+        ?SiteDefinition $obSite,
+        string $sRootOrigin = '',
+        ?bool $bSupportsV13Capabilities = null
+    ): ?string {
         $sSettingsClass = 'Logingrupa\\AgentCommerce\\Models\\Settings';
         if (!class_exists($sSettingsClass) || !method_exists($sSettingsClass, 'lookupForSite')) {
             return null;
@@ -59,21 +62,28 @@ class CheckoutUrlBridge
             $sOrigin = self::extractOrigin((string) $obSite->base_url);
         }
 
+        $bV13 = $bSupportsV13Capabilities
+            ?? defined('Logingrupa\\AgentCommerce\\Classes\\Event\\AgentCommerceEvents::PRODUCT_VIEW_DETAIL');
+
         $arLines = [];
         if (!empty($obConfig->bFeedEnabled)) {
             $arLines[] = '- Public retail catalog feed: ' . $sOrigin . '/agent-catalog.json';
         }
         if (!empty($obConfig->bCatalogApiEnabled)) {
             $arLines[] = '- Catalog Search API: ' . $sOrigin . '/agent/v1/catalog/search?q={query}';
-            $arLines[] = '- Product Detail API: ' . $sOrigin . '/agent/v1/products/{slug}';
-            $arLines[] = '- Offer Lookup API (IDs, SKUs, 1C GUID, GTIN, color_family, hex): POST ' . $sOrigin . '/agent/v1/offers/lookup';
+            $arLines[] = $bV13
+                ? '- Product Detail API (full variants, how_to usage guide, video_urls, warning, ingredients): ' . $sOrigin . '/agent/v1/products/{slug}'
+                : '- Product Detail API: ' . $sOrigin . '/agent/v1/products/{slug}';
+            $arLines[] = $bV13
+                ? '- Offer Lookup API (IDs, SKUs, 1C GUID, GTIN, category_slug, color_family, hex): POST ' . $sOrigin . '/agent/v1/offers/lookup'
+                : '- Offer Lookup API (IDs, SKUs, 1C GUID, GTIN, color_family, hex): POST ' . $sOrigin . '/agent/v1/offers/lookup';
             $arLines[] = '- Shipping Options API: ' . $sOrigin . '/agent/v1/shipping/options';
         }
         if (!empty($obConfig->bHandoffEnabled)) {
             $arLines[] = '- Checkout Handoff API: POST ' . $sOrigin . '/agent/v1/carts';
         }
         if (!empty($obConfig->bMcpEnabled)) {
-            $arLines[] = '- Streamable HTTP MCP 2025-11-25 endpoint: POST ' . $sOrigin . '/mcp';
+            $arLines[] = '- Streamable HTTP MCP 2025-11-25 endpoint: POST ' . $sOrigin . '/mcp (stateless; tools/call requires no Mcp-Session-Id header)';
         }
 
         if ($arLines === []) {
