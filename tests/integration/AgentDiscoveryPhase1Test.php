@@ -108,21 +108,33 @@ class AgentDiscoveryPhase1Test extends StoreExtenderPluginTestCase
 
         $obBridge = new CheckoutUrlBridge();
 
-        $sV13Section = (string) $obBridge->buildLlmsAgentSection(null, 'https://nailscosmetics.lv', true);
-        $this->assertStringContainsString('how_to usage guide, video_urls, warning, ingredients', $sV13Section);
-        $this->assertStringContainsString('category_slug, color_family, hex', $sV13Section);
-        $this->assertStringContainsString('POST https://nailscosmetics.lv/mcp (stateless; tools/call requires no Mcp-Session-Id header)', $sV13Section);
+        $sV131Section = (string) $obBridge->buildLlmsAgentSection(null, 'https://nailscosmetics.lv', true, true);
+        $this->assertStringContainsString('how_to usage guide, video_urls', $sV131Section);
+        $this->assertStringContainsString('?variants_limit=0..50', $sV131Section);
+        $this->assertStringContainsString('Categories API (active category_slug list): https://nailscosmetics.lv/agent/v1/categories', $sV131Section);
+        $this->assertStringContainsString('?locale={code} (takes precedence) or header X-Site-Locale: {code}', $sV131Section);
+        $this->assertStringNotContainsString('warning', $sV131Section);
+        $this->assertStringNotContainsString('ingredients', $sV131Section);
+        $this->assertStringContainsString('category_slug', $sV131Section);
+        $this->assertStringContainsString('POST https://nailscosmetics.lv/mcp (stateless; tools/call requires no Mcp-Session-Id header)', $sV131Section);
 
-        // Mixed-version rollback gate: when v1.3 capability flag is false, omit v1.3-only hints.
-        $sV12Section = (string) $obBridge->buildLlmsAgentSection(null, 'https://nailscosmetics.lv', false);
+        // Mixed-version v1.3.0 gate: omits v1.3.1 categories pointer & variants_limit copy.
+        $sV130Section = (string) $obBridge->buildLlmsAgentSection(null, 'https://nailscosmetics.lv', true, false);
+        $this->assertStringContainsString('how_to usage guide, video_urls', $sV130Section);
+        $this->assertStringNotContainsString('/agent/v1/categories', $sV130Section);
+        $this->assertStringNotContainsString('variants_limit', $sV130Section);
+
+        // Mixed-version v1.2.0 rollback gate: omits both v1.3.0 and v1.3.1 hints.
+        $sV12Section = (string) $obBridge->buildLlmsAgentSection(null, 'https://nailscosmetics.lv', false, false);
         $this->assertStringNotContainsString('how_to usage guide', $sV12Section);
         $this->assertStringNotContainsString('category_slug', $sV12Section);
+        $this->assertStringNotContainsString('/agent/v1/categories', $sV12Section);
         $this->assertStringContainsString('POST https://nailscosmetics.lv/mcp (stateless; tools/call requires no Mcp-Session-Id header)', $sV12Section);
 
         // When MCP is disabled, /mcp must not be advertised.
         \Logingrupa\AgentCommerce\Models\Settings::set(['mcp_enabled' => false]);
-        $sNoMcpSection = (string) $obBridge->buildLlmsAgentSection(null, 'https://nailscosmetics.lv', true);
-        $this->assertStringNotContainsString('/mcp', $sNoMcpSection);
+        $sNoMcpSection = (string) $obBridge->buildLlmsAgentSection(null, 'https://nailscosmetics.lv', true, true);
+        $this->assertStringNotContainsString('POST https://nailscosmetics.lv/mcp', $sNoMcpSection);
     }
 
     public function testOfferSheetResolvesPrimaryColorFamilyOverCollectionGroup(): void

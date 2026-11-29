@@ -132,6 +132,47 @@ class ColorFamilyMatcher
     }
 
     /**
+     * Resolves a canonical family name, value slug, or multilingual synonym
+     * (e.g. "emerald", "zaļa", "зеленый") into matching canonical family names.
+     * Falls back to the lowercased input when no synced meta matches.
+     *
+     * @return list<string>
+     */
+    public function resolveFamilies(string $sTerm): array
+    {
+        $sLower = mb_strtolower(trim($sTerm), 'UTF-8');
+        if ($sLower === '') {
+            return [];
+        }
+
+        $sNormalized = static::normalizeTerm($sLower);
+        $arMatched = [];
+
+        foreach ($this->getIndex() as $sSlug => $arEntry) {
+            $sFamily = strtolower(trim((string) ($arEntry['family'] ?? '')));
+            if ($sFamily === '') {
+                continue;
+            }
+
+            $arTerms = (array) ($arEntry['terms'] ?? []);
+            $bMatch = $sLower === $sFamily
+                || $sLower === strtolower((string) $sSlug)
+                || in_array($sLower, $arTerms, true)
+                || ($sNormalized !== '' && in_array($sNormalized, $arTerms, true));
+
+            if ($bMatch) {
+                $arMatched[$sFamily] = true;
+            }
+        }
+
+        if ($arMatched !== []) {
+            return array_keys($arMatched);
+        }
+
+        return [$sLower];
+    }
+
+    /**
      * Normalize a term onto one lowercase ASCII alphabet: 'Sarkanā' and
      * 'sarkana' converge, 'красный' becomes 'krasnyj'. Punctuation
      * collapses to spaces so it cannot defeat a whole-word comparison.

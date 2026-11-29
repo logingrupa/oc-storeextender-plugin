@@ -48,7 +48,8 @@ class CheckoutUrlBridge
     public function buildLlmsAgentSection(
         ?SiteDefinition $obSite,
         string $sRootOrigin = '',
-        ?bool $bSupportsV13Capabilities = null
+        ?bool $bSupportsV13Capabilities = null,
+        ?bool $bSupportsV131Capabilities = null
     ): ?string {
         $sSettingsClass = 'Logingrupa\\AgentCommerce\\Models\\Settings';
         if (!class_exists($sSettingsClass) || !method_exists($sSettingsClass, 'lookupForSite')) {
@@ -64,19 +65,26 @@ class CheckoutUrlBridge
 
         $bV13 = $bSupportsV13Capabilities
             ?? defined('Logingrupa\\AgentCommerce\\Classes\\Event\\AgentCommerceEvents::PRODUCT_VIEW_DETAIL');
+        $bV131 = $bSupportsV131Capabilities
+            ?? ($bV13 && method_exists('Logingrupa\\AgentCommerce\\Classes\\Service\\CatalogService', 'listCategories'));
 
         $arLines = [];
         if (!empty($obConfig->bFeedEnabled)) {
             $arLines[] = '- Public retail catalog feed: ' . $sOrigin . '/agent-catalog.json';
         }
         if (!empty($obConfig->bCatalogApiEnabled)) {
-            $arLines[] = '- Catalog Search API: ' . $sOrigin . '/agent/v1/catalog/search?q={query}';
+            $arLines[] = '- Catalog Search API (product-name keywords; use Offer Lookup for colors/shades): ' . $sOrigin . '/agent/v1/catalog/search?q={query}';
+            if ($bV131) {
+                $arLines[] = '- Categories API (active category_slug list): ' . $sOrigin . '/agent/v1/categories';
+            }
+            $arLines[] = $bV131
+                ? '- Product Detail API (product-level description, how_to usage guide, video_urls; bounded variants via ?variants_limit=0..50, use 0 for guide/videos only): ' . $sOrigin . '/agent/v1/products/{slug}'
+                : ($bV13
+                    ? '- Product Detail API (product-level description, how_to usage guide, video_urls): ' . $sOrigin . '/agent/v1/products/{slug}'
+                    : '- Product Detail API: ' . $sOrigin . '/agent/v1/products/{slug}');
             $arLines[] = $bV13
-                ? '- Product Detail API (full variants, how_to usage guide, video_urls, warning, ingredients): ' . $sOrigin . '/agent/v1/products/{slug}'
-                : '- Product Detail API: ' . $sOrigin . '/agent/v1/products/{slug}';
-            $arLines[] = $bV13
-                ? '- Offer Lookup API (IDs, SKUs, 1C GUID, GTIN, category_slug, color_family, hex): POST ' . $sOrigin . '/agent/v1/offers/lookup'
-                : '- Offer Lookup API (IDs, SKUs, 1C GUID, GTIN, color_family, hex): POST ' . $sOrigin . '/agent/v1/offers/lookup';
+                ? '- Offer Lookup API (JSON fields: shade_code, color_family, hex, category_slug, product_slug, in_stock_only, ids, skus, external_ids, gtins): POST ' . $sOrigin . '/agent/v1/offers/lookup'
+                : '- Offer Lookup API (JSON fields: color_family, hex, shade_code, product_slug, in_stock_only, ids, skus, external_ids, gtins): POST ' . $sOrigin . '/agent/v1/offers/lookup';
             $arLines[] = '- Shipping Options API: ' . $sOrigin . '/agent/v1/shipping/options';
         }
         if (!empty($obConfig->bHandoffEnabled)) {
@@ -89,6 +97,8 @@ class CheckoutUrlBridge
         if ($arLines === []) {
             return null;
         }
+
+        $arLines[] = '- Locale selection: pass ?locale={code} (takes precedence) or header X-Site-Locale: {code} on /agent/v1/*, /agent-catalog.json, or /mcp.';
 
         return "## AI-Agent Commerce Endpoints\n" . implode("\n", $arLines);
     }

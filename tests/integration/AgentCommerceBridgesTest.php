@@ -367,7 +367,8 @@ class AgentCommerceBridgesTest extends StoreExtenderPluginTestCase
         ]);
         $this->assertSame([[]], $arSearchResponses);
 
-        // Explicit detail view emits cleaned plain-text usage, normalized video URLs, warning, and ingredients.
+        // Explicit detail view emits cleaned plain-text usage and normalized video URLs,
+        // and intentionally omits warning and ingredients (legal/INCI stay on PDP).
         $arDetailResponses = $obDispatcher->dispatch('agentcommerce.product.extendPayload', [
             ['id' => 42],
             $obProduct,
@@ -386,8 +387,8 @@ class AgentCommerceBridgesTest extends StoreExtenderPluginTestCase
             'https://www.youtube.com/watch?v=bUrqFbe8Ois',
             'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
         ], $arExtra['video_urls']);
-        $this->assertSame('Professional use only. Keep away from heat.', $arExtra['warning']);
-        $this->assertSame('Acrylates Copolymer, HEMA', $arExtra['ingredients']);
+        $this->assertArrayNotHasKey('warning', $arExtra);
+        $this->assertArrayNotHasKey('ingredients', $arExtra);
 
         // Empty attributes must be omitted entirely rather than serialized as empty strings/arrays.
         $obEmptyProduct = new \Lovata\Shopaholic\Models\Product();
@@ -468,5 +469,58 @@ class AgentCommerceBridgesTest extends StoreExtenderPluginTestCase
             ['https://www.youtube.com/watch?v=dQw4w9WgXcQ'],
             ProductContentBridge::parseVideoUrls('More information at https://youtu.be/dQw4w9WgXcQ today')
         );
+    }
+
+    public function testColorLookupBridgeResolvesOfferVariationShadeFallbackWithoutEmptyColorFields(): void
+    {
+        if (! Schema::hasColumn('lovata_shopaholic_offers', 'variation')) {
+            Schema::table('lovata_shopaholic_offers', static function (Blueprint $obTable): void {
+                $obTable->string('variation')->nullable();
+            });
+        }
+
+        // Offer with color-map row whose shade_code is null, falling back to Offer.variation = '1007'
+        $iMappedOfferId = (int) DB::table('lovata_shopaholic_offers')->insertGetId([
+            'active' => 1,
+            'product_id' => 10,
+            'name' => 'Gel Polish (1007)',
+            'external_id' => 'prod#uuid-green-1007',
+            'variation' => '1007',
+        ]);
+        // Offer with NO external_id and NO color-map row, only Offer.variation = 'F1007'
+        $iShadeOnlyOfferId = (int) DB::table('lovata_shopaholic_offers')->insertGetId([
+            'active' => 1,
+            'product_id' => 10,
+            'name' => 'Gel Polish (F1007)',
+            'external_id' => null,
+            'variation' => '#F1007',
+        ]);
+
+        DB::table('logingrupa_storeextender_offer_colors')->insert([
+            'offer_uuid' => 'uuid-green-1007',
+            'family' => 'green',
+            'families' => json_encode(['green']),
+            'shade_code' => null,
+            'hex' => '#1A8850',
+        ]);
+
+        OfferListStore::instance()->active->clear();
+        Cache::flush();
+
+        $obBridge = new ColorLookupBridge();
+
+        // Exact shade_code=1007 (and #1007) matches 1007 and does NOT match F1007.
+        $arMatch1007 = $obBridge->handleLookupFilters(['shade_code' => '#1007']);
+        $this->assertNotNull($arMatch1007);
+        $this->assertSame([$iMappedOfferId], $arMatch1007['offer_ids']);
+        $this->assertSame('1007', $arMatch1007['meta'][$iMappedOfferId]['shade_code']);
+        $this->assertSame('green', $arMatch1007['meta'][$iMappedOfferId]['color_family']);
+
+        // Shade-only offer (no color-map row, null external_id) still matches exact F1007
+        // and emits ONLY shade_code (no empty color_family / color_families / hex).
+        $arMatchF1007 = $obBridge->handleLookupFilters(['shade_code' => 'F1007']);
+        $this->assertNotNull($arMatchF1007);
+        $this->assertSame([$iShadeOnlyOfferId], $arMatchF1007['offer_ids']);
+        $this->assertSame(['shade_code' => 'F1007'], $arMatchF1007['meta'][$iShadeOnlyOfferId]);
     }
 }

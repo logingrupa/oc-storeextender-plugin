@@ -5,7 +5,11 @@ declare(strict_types=1);
 namespace Logingrupa\StoreExtender\Classes\Event\AgentCommerce;
 
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Logingrupa\StoreExtender\Classes\Color\ColorFamilyMatcher;
 use Logingrupa\StoreExtender\Classes\Color\ColorMapRepository;
+use Logingrupa\StoreExtender\Classes\Color\OfferShadeResolver;
 use Logingrupa\StoreExtender\Classes\Helper\OfferImageHelper;
 use Lovata\Shopaholic\Classes\Store\OfferListStore;
 use Lovata\Shopaholic\Models\Offer;
@@ -13,15 +17,24 @@ use Lovata\Shopaholic\Models\Product;
 
 /**
  * String-event bridge extending AgentCommerce offer lookup and variant payloads with:
- * - Cached ColorMapRepository index (keyed by ColorMapRepository::getVersion())
+ * - Cached ColorMapRepository + Offer.variation shade index
  * - Active offer pre-intersection via OfferListStore before hydrating any OfferItem
- * - Batched color_family[] matching, shade_code matching, and deterministic CIELAB CIE76 Delta-E hex search
+ * - Batched color_family[] matching (with multilingual ColorFamilyMatcher synonym resolution),
+ *   exact shade_code matching (with Offer.variation fallback and # stripping),
+ *   and deterministic CIELAB CIE76 Delta-E hex search
  * - Non-resizing OfferImageHelper::swatchIfWarm() swatch URL enrichment
  */
 class ColorLookupBridge
 {
     public const CACHE_TTL_SECONDS = 600;
+
     public const DEFAULT_MAX_DELTA_E = 35.0;
+
+    public const MAX_DELTA_E_LIMIT = 200.0;
+
+    public const MAX_FAMILY_TERMS = 20;
+
+    public const MAX_TERM_LENGTH = 64;
 
     private ?string $sMemoizedCacheKey = null;
 
@@ -58,7 +71,7 @@ class ColorLookupBridge
     {
         $arFamilies = $this->normalizeFamilyFilter($arCriteria['color_family'] ?? null);
         $sHex = $this->normalizeHex($arCriteria['hex'] ?? null);
-        $sShadeCode = is_string($arCriteria['shade_code'] ?? null) ? strtolower(trim($arCriteria['shade_code'])) : '';
+        $sShadeCode = OfferShadeResolver::matchKey($arCriteria['shade_code'] ?? null);
 
         if ($arFamilies === [] && $sHex === null && $sShadeCode === '') {
             return null;
@@ -68,7 +81,7 @@ class ColorLookupBridge
         $arActiveIdMap = array_flip(array_map('intval', (array) OfferListStore::instance()->active->get()));
         $arTargetLab = $sHex !== null ? self::hexToLab($sHex) : null;
         $fMaxDeltaE = is_numeric($arCriteria['max_color_distance'] ?? null)
-            ? max(0.0, (float) $arCriteria['max_color_distance'])
+            ? max(0.0, min(self::MAX_DELTA_E_LIMIT, (float) $arCriteria['max_color_distance']))
             : self::DEFAULT_MAX_DELTA_E;
 
         $arScored = [];
@@ -83,7 +96,7 @@ class ColorLookupBridge
                 continue;
             }
 
-            if ($sShadeCode !== '' && strtolower((string) ($arEntry['shade_code'] ?? '')) !== $sShadeCode) {
+            if ($sShadeCode !== '' && OfferShadeResolver::matchKey($arEntry['shade_code']) !== $sShadeCode) {
                 continue;
             }
 
@@ -99,12 +112,7 @@ class ColorLookupBridge
             }
 
             $arScored[] = ['offer_id' => $iOfferId, 'distance' => $fDistance];
-            $arRowMeta = [
-                'color_family' => $arEntry['family'],
-                'color_families' => $arEntry['families'],
-                'shade_code' => $arEntry['shade_code'],
-                'hex' => $arEntry['hex'],
-            ];
+            $arRowMeta = self::buildNonEmptyMeta($arEntry);
             if ($arTargetLab !== null) {
                 $arRowMeta['color_distance'] = round($fDistance, 2);
             }
@@ -138,14 +146,35 @@ class ColorLookupBridge
         $arIndex = $this->getOfferColorIndex();
         $iOfferId = (int) $obOffer->getKey();
         if (isset($arIndex['by_offer_id'][$iOfferId])) {
-            $arColor = $arIndex['by_offer_id'][$iOfferId];
-            $arExtra['color_family'] = $arColor['family'];
-            $arExtra['color_families'] = $arColor['families'];
-            $arExtra['shade_code'] = $arColor['shade_code'];
-            $arExtra['hex'] = $arColor['hex'];
+            $arExtra = array_merge($arExtra, self::buildNonEmptyMeta($arIndex['by_offer_id'][$iOfferId]));
         }
 
         return $arExtra;
+    }
+
+    /**
+     * Emits only populated color/shade fields so shade-only offers never leak empty color fields.
+     *
+     * @param  array{family: string, families: list<string>, shade_code: ?string, hex: ?string, lab: ?array{0: float, 1: float, 2: float}}  $arEntry
+     * @return array<string, mixed>
+     */
+    private static function buildNonEmptyMeta(array $arEntry): array
+    {
+        $arMeta = [];
+        if ($arEntry['family'] !== '') {
+            $arMeta['color_family'] = $arEntry['family'];
+        }
+        if ($arEntry['families'] !== []) {
+            $arMeta['color_families'] = $arEntry['families'];
+        }
+        if ($arEntry['shade_code'] !== null) {
+            $arMeta['shade_code'] = $arEntry['shade_code'];
+        }
+        if ($arEntry['hex'] !== null) {
+            $arMeta['hex'] = $arEntry['hex'];
+        }
+
+        return $arMeta;
     }
 
     private function resolveWarmSwatch(Offer $obOffer, ?Product $obProduct): string
@@ -181,7 +210,7 @@ class ColorLookupBridge
     {
         $obRepo = new ColorMapRepository();
         $sVersion = $obRepo->getVersion() ?: 'v0';
-        $sCacheKey = 'storeextender.agentcommerce.color_index.' . md5($sVersion);
+        $sCacheKey = 'storeextender.agentcommerce.color_index.v2.' . md5($sVersion);
 
         if ($this->sMemoizedCacheKey === $sCacheKey && $this->arMemoizedColorIndex !== null) {
             return $this->arMemoizedColorIndex;
@@ -189,34 +218,48 @@ class ColorLookupBridge
 
         $arIndex = (array) Cache::remember($sCacheKey, self::CACHE_TTL_SECONDS, static function () use ($obRepo): array {
             $arColorMap = $obRepo->getColorMap();
-            if ($arColorMap === []) {
-                return ['by_offer_id' => []];
-            }
+            $bHasVariation = Schema::hasColumn('lovata_shopaholic_offers', 'variation');
+            $arColumns = $bHasVariation ? ['id', 'external_id', 'variation'] : ['id', 'external_id'];
 
             $arByOfferId = [];
-            $obOffers = Offer::query()->where('active', true)->whereNotNull('external_id')->get(['id', 'external_id']);
+            $obOffers = DB::table('lovata_shopaholic_offers')
+                ->where('active', true)
+                ->whereNull('deleted_at')
+                ->get($arColumns);
+
             foreach ($obOffers as $obOffer) {
-                $sExternalId = (string) $obOffer->external_id;
-                $sOfferUuid = str_contains($sExternalId, '#')
+                $sExternalId = is_string($obOffer->external_id ?? null) ? $obOffer->external_id : '';
+                $sOfferUuid = $sExternalId !== '' && str_contains($sExternalId, '#')
                     ? substr($sExternalId, (int) strrpos($sExternalId, '#') + 1)
                     : $sExternalId;
 
-                if (!isset($arColorMap[$sOfferUuid]) || !is_array($arColorMap[$sOfferUuid])) {
+                $arEntry = ($sOfferUuid !== '' && isset($arColorMap[$sOfferUuid]) && is_array($arColorMap[$sOfferUuid]))
+                    ? $arColorMap[$sOfferUuid]
+                    : null;
+
+                $sVariation = $bHasVariation ? ($obOffer->variation ?? null) : null;
+                $sShadeCode = OfferShadeResolver::resolve($arEntry['shade_code'] ?? null, $sVariation);
+
+                if ($arEntry === null && $sShadeCode === null) {
                     continue;
                 }
 
-                $arEntry = $arColorMap[$sOfferUuid];
-                $sHex = is_string($arEntry['hex'] ?? null) ? self::normalizeHexStatic($arEntry['hex']) : null;
-                $arFamilies = array_values(array_unique(array_map(
-                    static fn (mixed $mFam): string => strtolower(trim((string) $mFam)),
-                    is_array($arEntry['families'] ?? null) ? $arEntry['families'] : [(string) ($arEntry['family'] ?? '')]
-                )));
-                $arFamilies = array_values(array_filter($arFamilies, static fn (string $sFam): bool => $sFam !== ''));
+                $sHex = ($arEntry !== null && is_string($arEntry['hex'] ?? null))
+                    ? self::normalizeHexStatic($arEntry['hex'])
+                    : null;
+                $arFamilies = [];
+                if ($arEntry !== null) {
+                    $arFamilies = array_values(array_unique(array_map(
+                        static fn (mixed $mFam): string => strtolower(trim((string) $mFam)),
+                        is_array($arEntry['families'] ?? null) ? $arEntry['families'] : [(string) ($arEntry['family'] ?? '')]
+                    )));
+                    $arFamilies = array_values(array_filter($arFamilies, static fn (string $sFam): bool => $sFam !== ''));
+                }
 
                 $arByOfferId[(int) $obOffer->id] = [
-                    'family' => strtolower(trim((string) ($arEntry['family'] ?? ($arFamilies[0] ?? '')))),
+                    'family' => $arEntry !== null ? strtolower(trim((string) ($arEntry['family'] ?? ($arFamilies[0] ?? '')))) : '',
                     'families' => $arFamilies,
-                    'shade_code' => is_string($arEntry['shade_code'] ?? null) ? trim($arEntry['shade_code']) : null,
+                    'shade_code' => $sShadeCode,
                     'hex' => $sHex,
                     'lab' => $sHex !== null ? self::hexToLab($sHex) : null,
                 ];
@@ -290,18 +333,26 @@ class ColorLookupBridge
     private function normalizeFamilyFilter(mixed $mRaw): array
     {
         $arList = is_array($mRaw) ? $mRaw : (is_string($mRaw) ? [$mRaw] : []);
+        $arList = array_slice($arList, 0, self::MAX_FAMILY_TERMS);
+        $obMatcher = new ColorFamilyMatcher();
         $arClean = [];
+
         foreach ($arList as $mItem) {
             if (!is_string($mItem)) {
                 continue;
             }
-            $sClean = strtolower(trim($mItem));
-            if ($sClean !== '') {
-                $arClean[] = $sClean;
+            $sTrimmed = trim($mItem);
+            if ($sTrimmed === '' || mb_strlen($sTrimmed, 'UTF-8') > self::MAX_TERM_LENGTH) {
+                continue;
+            }
+            foreach ($obMatcher->resolveFamilies($sTrimmed) as $sFamily) {
+                if ($sFamily !== '') {
+                    $arClean[$sFamily] = true;
+                }
             }
         }
 
-        return array_values(array_unique($arClean));
+        return array_keys($arClean);
     }
 
     private function normalizeHex(mixed $mRaw): ?string

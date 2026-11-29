@@ -6,14 +6,13 @@ namespace Logingrupa\StoreExtender\Classes\Event\AgentCommerce;
 
 use Logingrupa\StoreExtender\Classes\Helper\PlainText;
 use Lovata\Shopaholic\Models\Product;
-use October\Rain\Support\Facades\Markdown;
-use Throwable;
 
 /**
- * String-event bridge exposing localized usage instructions (`how_to`),
- * normalized YouTube `video_urls`, `warning`, and `ingredients` on
- * AgentCommerce single-product detail reads (`$sView === 'detail'`) only.
- * Fails closed (`[]`) on `search` views or legacy 4-argument dispatches.
+ * String-event bridge exposing localized product-level usage instructions (`how_to`)
+ * and normalized YouTube `video_urls` on AgentCommerce single-product detail reads
+ * (`$sView === 'detail'`) only. Fails closed (`[]`) on `search` views or legacy
+ * 4-argument dispatches. Intentionally omits `warning` and `ingredients` (authoritative
+ * legal/INCI copy stays on the storefront PDP).
  */
 class ProductContentBridge
 {
@@ -60,16 +59,6 @@ class ProductContentBridge
         $arVideoUrls = self::parseVideoUrls((string) ($obProduct->getAttribute('video_link') ?? ''));
         if ($arVideoUrls !== []) {
             $arExtra['video_urls'] = $arVideoUrls;
-        }
-
-        $sWarning = self::cleanMarkdown((string) ($obProduct->getAttribute('warning') ?? ''));
-        if ($sWarning !== '') {
-            $arExtra['warning'] = $sWarning;
-        }
-
-        $sIngredients = PlainText::fromHtml((string) ($obProduct->getAttribute('ingredients') ?? ''));
-        if ($sIngredients !== '') {
-            $arExtra['ingredients'] = $sIngredients;
         }
 
         return $arExtra;
@@ -159,24 +148,5 @@ class ProductContentBridge
         }
 
         return null;
-    }
-
-    private static function cleanMarkdown(string $sRaw): string
-    {
-        $sTrimmed = trim($sRaw);
-        if ($sTrimmed === '') {
-            return '';
-        }
-
-        $sRendered = $sTrimmed;
-        if (class_exists(Markdown::class) && Markdown::getFacadeRoot() !== null) {
-            try {
-                $sRendered = (string) Markdown::parse($sTrimmed);
-            } catch (Throwable) {
-                $sRendered = $sTrimmed;
-            }
-        }
-
-        return PlainText::fromHtml($sRendered);
     }
 }
