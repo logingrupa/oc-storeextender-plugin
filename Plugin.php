@@ -17,6 +17,7 @@ use Logingrupa\StoreExtender\Classes\Event\ExtendPaymentGateway;
 use Logingrupa\StoreExtender\Classes\Event\ExtendMenuHandler;
 use Logingrupa\StoreExtender\Classes\Event\Category\PrimeCategoryTreeHandler;
 use Logingrupa\StoreExtender\Classes\Event\ExtendOfferHandler;
+use Logingrupa\StoreExtender\Classes\Event\Offer\OfferPopularityHandler;
 use Logingrupa\StoreExtender\Classes\Event\Device\DeviceLayoutHandler;
 
 //Offer events
@@ -352,6 +353,9 @@ class Plugin extends PluginBase
         Event::subscribe(ProductContentBridge::class);
         //Offer sort by Name ASC
         Event::subscribe(ExtendOfferHandler::class);
+
+        //Offer popularity scoring: add to cart and order creation
+        Event::subscribe(OfferPopularityHandler::class);
 
         //Shopaholic settings fallback to primary site values on sites without own record
         Event::subscribe(SettingsSiteFallbackHandler::class);
