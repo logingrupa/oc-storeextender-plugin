@@ -16,8 +16,8 @@ use System\Classes\PluginBase;
 use Logingrupa\StoreExtender\Classes\Event\ExtendPaymentGateway;
 use Logingrupa\StoreExtender\Classes\Event\ExtendMenuHandler;
 use Logingrupa\StoreExtender\Classes\Event\Category\PrimeCategoryTreeHandler;
-use Logingrupa\StoreExtender\Classes\Event\ExtendOfferHandler;
 use Logingrupa\StoreExtender\Classes\Event\Offer\OfferPopularityHandler;
+use Logingrupa\StoreExtender\Classes\Event\Offer\OfferSortingProvider;
 use Logingrupa\StoreExtender\Classes\Event\Device\DeviceLayoutHandler;
 
 //Offer events
@@ -351,8 +351,8 @@ class Plugin extends PluginBase
         Event::subscribe(CheckoutUrlBridge::class);
         Event::subscribe(HandoffBrandingBridge::class);
         Event::subscribe(ProductContentBridge::class);
-        //Offer sort by Name ASC
-        Event::subscribe(ExtendOfferHandler::class);
+        //Offer sorting by popularity and by name
+        Event::subscribe(OfferSortingProvider::class);
 
         //Offer popularity scoring: add to cart and order creation
         Event::subscribe(OfferPopularityHandler::class);

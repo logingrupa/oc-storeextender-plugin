@@ -1,0 +1,102 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Logingrupa\StoreExtender\Classes\Event\Offer;
+
+use Illuminate\Support\Facades\DB;
+use Lovata\Shopaholic\Classes\Store\OfferListStore;
+use Lovata\Shopaholic\Models\Offer;
+
+/**
+ * Answers the two offer sort keys this plugin owns, and nothing else.
+ *
+ * Returning null for an unrecognised key is the contract, not a convenience:
+ * Shopaholic takes the first non-empty array answer and breaks, so a catch-all answer
+ * latches one order onto every present and future key, while false would stop later
+ * listeners from being asked at all.
+ *
+ * orderBy(), never orderByDesc(): Offer is Sortable, and SortableScope only drops its
+ * own sort_order clause for orderBy, reorder and groupBy. Under orderByDesc the
+ * ranking query cannot use se_offer_popularity_idx.
+ *
+ * Both lists carry every non-deleted offer, inactive included, mirroring SORT_NEW -
+ * callers intersect with active() themselves, and activating an offer then needs no
+ * invalidation.
+ */
+final class OfferSortingProvider
+{
+    const SORT_POPULARITY_DESC = 'popularity|desc';
+    const SORT_NAME_ASC = 'name|asc';
+
+    /**
+     * @param  \Illuminate\Events\Dispatcher  $obEvent
+     */
+    public function subscribe($obEvent): void
+    {
+        $obEvent->listen('shopaholic.sorting.offer.get.list', [$this, 'getSortingList']);
+
+        $obEvent->listen('eloquent.created: '.Offer::class, [$this, 'clearCachedLists']);
+        $obEvent->listen('eloquent.deleted: '.Offer::class, [$this, 'clearCachedLists']);
+        $obEvent->listen('eloquent.restored: '.Offer::class, [$this, 'clearCachedLists']);
+    }
+
+    /**
+     * @param  mixed  $mSorting
+     * @return list<int>|null null leaves the key to other listeners
+     */
+    public function getSortingList($mSorting): ?array
+    {
+        if ($mSorting === self::SORT_POPULARITY_DESC) {
+            return $this->getByPopularityDESC();
+        }
+
+        if ($mSorting === self::SORT_NAME_ASC) {
+            return $this->getByNameASC();
+        }
+
+        return null;
+    }
+
+    /**
+     * Creating, deleting or restoring an offer must drop both lists, because
+     * applySorting() discards any id the cached list does not carry - a new offer would
+     * otherwise stay invisible in every sorted grid until the key expired.
+     *
+     * After commit, so a concurrent reader cannot refill the key from a transaction that
+     * has not landed yet. Outside a transaction this runs immediately.
+     */
+    public function clearCachedLists(): void
+    {
+        DB::connection()->afterCommit(function () {
+            OfferListStore::instance()->sorting->clear(self::SORT_POPULARITY_DESC);
+            OfferListStore::instance()->sorting->clear(self::SORT_NAME_ASC);
+        });
+    }
+
+    /**
+     * @return list<int>
+     */
+    protected function getByPopularityDESC(): array
+    {
+        return Offer::orderBy('popularity', 'desc')
+            ->orderBy('id', 'desc')
+            ->toBase()
+            ->pluck('id')
+            ->all();
+    }
+
+    /**
+     * Base column, not the translated one: the /pr/ colour table has always ordered by
+     * it, and switching would reorder /en, /ru and the whole .no storefront.
+     *
+     * @return list<int>
+     */
+    protected function getByNameASC(): array
+    {
+        return Offer::orderBy('name', 'asc')
+            ->toBase()
+            ->pluck('id')
+            ->all();
+    }
+}
