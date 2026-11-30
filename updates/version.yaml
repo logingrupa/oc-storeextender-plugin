@@ -401,3 +401,6 @@
   - 'Declare strict 6-digit hex JSON Schema pattern (^#?[0-9A-Fa-f]{6}$) on ColorLookupBridge::lookupAllowedKeySchemas() so AgentCommerce v1.5.0 rejects malformed hex values cleanly across GET, POST, and MCP.'
 2.0.146:
   - 'Add ProformaInvoiceData view-model helper and shared OrderAddressFormatter (reused by Order Complete and Proforma), align BankTransferDetails::isLegalPerson() with seller entity selection, expose order_proforma_data() and order_shipping_lines() Twig functions, and add 5-locale lang/*/order_proforma.php translations.'
+2.0.147:
+  - 'Add an offer-level popularity counter: add-to-cart and order creation now score the shade itself, not only its parent product. Offers gain a popularity|desc sort, and the existing name|asc sort keeps working and finally invalidates its cached list when an offer is created, deleted or restored.'
+  - update_table_offers_add_popularity.php
