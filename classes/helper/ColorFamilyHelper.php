@@ -92,6 +92,25 @@ class ColorFamilyHelper
     }
 
     /**
+     * Unranked raw offer IDs belonging to a family/collection slug from FilterShopaholic.
+     *
+     * @param string $sSlug
+     * @return list<int>
+     */
+    public static function rawOfferIdsForFamily(string $sSlug): array
+    {
+        $arIds = static::filterIds($sSlug);
+        if (! is_array($arIds) || $arIds === []) {
+            return [];
+        }
+
+        return array_values(array_unique(array_filter(
+            array_map('intval', $arIds),
+            static fn (int $iOfferId): bool => $iOfferId > 0
+        )));
+    }
+
+    /**
      * Order offer ids by their synced color confidence, highest first:
      * inside one family the score says how certainly a shade IS that color,
      * so the reddest reds open the red page. Unscored offers sink to the
