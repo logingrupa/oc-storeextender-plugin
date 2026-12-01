@@ -403,3 +403,6 @@
   - 'Add ProformaInvoiceData view-model helper and shared OrderAddressFormatter (reused by Order Complete and Proforma), align BankTransferDetails::isLegalPerson() with seller entity selection, expose order_proforma_data() and order_shipping_lines() Twig functions, and add 5-locale lang/*/order_proforma.php translations.'
 2.0.148:
   - 'Add CollectionSummaryReader, PromoFallbackResolver, and CollectionCatalogBridge integrating StoreExtender collections/color families (collection_slug + single-query live counts) and empty-pivot PromoBlock new/sale shelves with AgentCommerce v1.6.0, expose ColorFamilyHelper::rawOfferIdsForFamily(), remove legacy StoreExtender /llms.txt builder and hardcoded Paysera/Vipps or HTML /collections /promo lines from CheckoutUrlBridge.'
+2.0.149:
+  - 'Add an offer-level popularity counter: add-to-cart and order creation now score the shade itself, not only its parent product. Offers gain a popularity|desc sort, and the existing name|asc sort keeps working and finally invalidates its cached list when an offer is created, deleted or restored.'
+  - update_table_offers_add_popularity.php
