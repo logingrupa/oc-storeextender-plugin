@@ -20,4 +20,7 @@
     'mail' => [
         'rights_reserved' => 'Med enerett.',
     ],
+    'order_property' => [
+        'customer_comment' => 'Kundekommentar',
+    ],
 ];

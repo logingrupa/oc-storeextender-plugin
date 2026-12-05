@@ -27,6 +27,9 @@
         'list_title' => 'Benutzereigenschaften',
         'name' => 'Benutzereigenschaft',
     ],
+    'order_property' => [
+        'customer_comment' => 'Kundenkommentar',
+    ],
     'message' => [
         'e_security_required' => 'Dieses Feld ist erforderlich, bitte geben Sie die richtige Antwort auf die Frage ein',
         'e_security_in' => 'Die Antwort ist nicht korrekt, bitte rechnen Sie erneut',

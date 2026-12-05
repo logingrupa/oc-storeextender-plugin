@@ -15,6 +15,7 @@
     'cancel_confirm' => 'Taip, atšaukti užsakymą',
     'cancel_keep' => 'Palikti užsakymą',
     'contact' => 'Kontaktiniai duomenys',
+    'comment' => 'Komentaras konsultantui',
     'continue_shopping' => 'Tęsti apsipirkimą',
     'paid_next' => 'Pranešime, kai užsakymas bus paruoštas.',
 ];

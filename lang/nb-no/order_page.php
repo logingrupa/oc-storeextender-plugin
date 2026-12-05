@@ -15,6 +15,7 @@
     'cancel_confirm' => 'Ja, kanseller bestillingen',
     'cancel_keep' => 'Behold bestillingen',
     'contact' => 'Kontaktinformasjon',
+    'comment' => 'Kommentar til konsulenten',
     'continue_shopping' => 'Fortsett å handle',
     'paid_next' => 'Vi gir beskjed når bestillingen er klar.',
 ];

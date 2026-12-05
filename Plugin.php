@@ -67,6 +67,7 @@ use Logingrupa\StoreExtender\Classes\Event\CartPosition\CartPositionItemHandler;
 
 //Order position
 use Logingrupa\StoreExtender\Classes\Event\OrderPosition\OrderPositionItemHandler;
+use Logingrupa\StoreExtender\Classes\Event\Order\OrderCustomerCommentHandler;
 use Logingrupa\StoreExtender\Classes\Event\Order\OrderPropertySecretHandler;
 use Logingrupa\StoreExtender\Classes\Event\Order\CheckoutPaymentEligibilityHandler;
 use Logingrupa\StoreExtender\Classes\Event\Order\CheckoutPasswordHandler;
@@ -332,6 +333,8 @@ class Plugin extends PluginBase
 
         // Keeps raw checkout credentials out of the order property snapshot.
         Event::subscribe(OrderPropertySecretHandler::class);
+        // Trims/caps customer comments and omits blank keys across checkout and backend saves.
+        Event::subscribe(OrderCustomerCommentHandler::class);
         // Server-side payment eligibility and authoritative out_of_stock flag before user/order creation.
         Event::subscribe(CheckoutPaymentEligibilityHandler::class);
         // Its generated password reaches order.property; OrderPropertySecretHandler strips it.

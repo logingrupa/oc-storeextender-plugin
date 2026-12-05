@@ -75,6 +75,7 @@
         'text_paid' => 'Mokėjimas internetu patvirtintas. Užsakymą galima ruošti.',
         'open_admin' => 'Atidaryti administravime',
         'customer' => 'Klientas',
+        'customer_comment' => 'Kliento komentaras',
         'legal_person' => 'Įmonė',
         'title_canceled' => 'Klientas atšaukė užsakymą :number',
         'text_canceled' => 'Klientas atšaukė šį neapmokėtą užsakymą užsakymo puslapyje. Ruošti nieko nereikia.',

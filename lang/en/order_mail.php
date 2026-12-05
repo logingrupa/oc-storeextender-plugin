@@ -75,6 +75,7 @@
         'text_paid' => 'The online payment is confirmed. The order can be prepared.',
         'open_admin' => 'Open in admin',
         'customer' => 'Customer',
+        'customer_comment' => 'Customer comment',
         'legal_person' => 'Company',
         'title_canceled' => 'Order :number canceled by the customer',
         'text_canceled' => 'The customer canceled this unpaid order from the order page. Nothing to prepare.',

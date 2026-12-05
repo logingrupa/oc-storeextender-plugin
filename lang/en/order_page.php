@@ -15,6 +15,7 @@
     'cancel_confirm' => 'Yes, cancel the order',
     'cancel_keep' => 'Keep the order',
     'contact' => 'Contact details',
+    'comment' => 'Note for the consultant',
     'continue_shopping' => 'Continue shopping',
     'paid_next' => 'We will let you know when your order is ready.',
 ];

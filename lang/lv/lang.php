@@ -27,6 +27,9 @@
         'list_title' => 'Lietotaju ipasibas',
         'name' => 'Lietotaja ipasiba',
     ],
+    'order_property' => [
+        'customer_comment' => 'Klienta komentārs',
+    ],
     'message' => [
         'e_email_required' => 'E-pasta lauks ir obligāts',
         'e_phone_required' => 'Kontakttālruņa lauks ir obligāts',

@@ -1,5 +1,6 @@
 <?php namespace Logingrupa\StoreExtender\Classes\Event\Order;
 
+use Logingrupa\StoreExtender\Classes\Helper\OrderPropertyWriter;
 use Lovata\OrdersShopaholic\Models\Order;
 
 /**
@@ -42,11 +43,6 @@ class OrderPropertySecretHandler
             return;
         }
 
-        // Toolbox SetPropertyAttributeTrait mutates `property` by MERGING the
-        // assigned array into the stored one, so `$obOrder->property = $arProperty`
-        // can never drop a key. The raw attribute is rewritten instead.
-        $arAttributeList = $obOrder->getAttributes();
-        $arAttributeList['property'] = json_encode($arProperty, JSON_UNESCAPED_UNICODE);
-        $obOrder->setRawAttributes($arAttributeList);
+        OrderPropertyWriter::rewrite($obOrder, $arProperty);
     }
 }

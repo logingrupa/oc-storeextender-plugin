@@ -27,6 +27,9 @@
         'list_title' => 'Svoystva polzovateley',
         'name' => 'Svoystvo polzovatelya',
     ],
+    'order_property' => [
+        'customer_comment' => 'Комментарий клиента',
+    ],
     'message' => [
         'e_email_required' => 'Электронная почта обязательна',
         'e_phone_required' => 'Поле для контактного телефона обязательно для заполнения',

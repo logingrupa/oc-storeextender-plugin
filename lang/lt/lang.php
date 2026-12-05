@@ -20,4 +20,7 @@
     'mail' => [
         'rights_reserved' => 'Visos teisės saugomos.',
     ],
+    'order_property' => [
+        'customer_comment' => 'Kliento komentaras',
+    ],
 ];

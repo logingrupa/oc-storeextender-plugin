@@ -75,6 +75,7 @@
         'text_paid' => 'Nettbetalingen er bekreftet. Bestillingen kan gjøres klar.',
         'open_admin' => 'Åpne i admin',
         'customer' => 'Kunde',
+        'customer_comment' => 'Kundekommentar',
         'legal_person' => 'Bedrift',
         'title_canceled' => 'Kunden kansellerte bestilling :number',
         'text_canceled' => 'Kunden kansellerte denne ubetalte bestillingen på bestillingssiden. Ingenting å gjøre klar.',

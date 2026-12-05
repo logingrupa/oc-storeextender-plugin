@@ -27,6 +27,9 @@
         'list_title' => 'User properties',
         'name' => 'User property',
     ],
+    'order_property' => [
+        'customer_comment' => 'Customer comment',
+    ],
     'message' => [
         'e_email_required' => 'Email field is required',
         'e_phone_required' => 'Phone number field is required',

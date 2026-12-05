@@ -76,6 +76,7 @@
         'text_paid' => 'Tiešsaistes maksājums apstiprināts. Pasūtījumu var komplektēt.',
         'open_admin' => 'Atvērt administrācijā',
         'customer' => 'Klients',
+        'customer_comment' => 'Klienta komentārs',
         'legal_person' => 'Uzņēmums',
         'title_canceled' => 'Klients atcēla pasūtījumu :number',
         'text_canceled' => 'Klients atcēla šo neapmaksāto pasūtījumu pasūtījuma lapā. Nekas nav jāsagatavo.',

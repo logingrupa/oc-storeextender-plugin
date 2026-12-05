@@ -3,6 +3,8 @@ name = "Order mail body"
 {% set bManager = audience == 'manager' %}
 {% set arParam = {'number': order.order_number, 'total': order.currency_symbol ~ order.total_price} %}
 {% set sKey = 'logingrupa.storeextender::order_mail.' %}
+{% set mRawComment = order.property.customer_comment ?? null %}
+{% set sCustomerComment = (mRawComment is not null and mRawComment is not iterable and mRawComment is same as(mRawComment ~ '')) ? mRawComment|trim : '' %}
 {% if bManager %}
 {{ (sKey ~ 'manager.' ~ mail_view.manager_title)|trans(arParam) }}
 {{ (sKey ~ 'manager.text_' ~ mail_state)|trans(arParam) }}
@@ -28,6 +30,11 @@ name = "Order mail body"
 {{ (sKey ~ 'action.cancel_hint')|trans }} {{ order_url }}?cancel=1
 {% endif %}
 
+{% if bManager and sCustomerComment|length > 0 %}
+{{ (sKey ~ 'manager.customer_comment')|trans }}:
+{{ sCustomerComment }}
+
+{% endif %}
 {% partial 'orderMailItems' %}
 
 {{ (sKey ~ 'label.delivery')|trans }}: {{ order.shipping_type.name }}
@@ -39,6 +46,8 @@ name = "Order mail body"
 {% set bManager = audience == 'manager' %}
 {% set arParam = {'number': order.order_number, 'total': order.currency_symbol ~ order.total_price} %}
 {% set sKey = 'logingrupa.storeextender::order_mail.' %}
+{% set mRawComment = order.property.customer_comment ?? null %}
+{% set sCustomerComment = (mRawComment is not null and mRawComment is not iterable and mRawComment is same as(mRawComment ~ '')) ? mRawComment|trim : '' %}
 {% set sAddress = order.property.shipping_address2|replace({'undefined': ' ', 'NaN': ' ', '- BEZMAKSAS': ' ', '- NEMOKAMAI': ' '})|trim %}
 <span class="om-badge om-badge-{{ mail_view.tone }}">{{ (sKey ~ 'state.' ~ mail_state ~ '.badge')|trans }}</span>
 {% if bManager %}
@@ -63,6 +72,14 @@ name = "Order mail body"
 {% endif %}
 {% if can_pay_online and not bManager %}
 <p class="om-meta">{{ (sKey ~ 'action.pay_online_hint')|trans }} <a href="{{ order_url }}" class="om-link" target="_blank">{{ (sKey ~ 'action.pay_online')|trans }}</a></p>
+{% endif %}
+{% if bManager and sCustomerComment|length > 0 %}
+<div class="om-section">
+<p class="om-section-title">{{ (sKey ~ 'manager.customer_comment')|trans }}</p>
+<div class="om-panel">
+<p class="om-info-text">{% for sLine in sCustomerComment|replace({"\r\n": "\n", "\r": "\n"})|split("\n") %}{% if not loop.first %}<br>{% endif %}{{ sLine }}{% endfor %}</p>
+</div>
+</div>
 {% endif %}
 {% partial 'orderMailItems' %}
 <div class="om-section">

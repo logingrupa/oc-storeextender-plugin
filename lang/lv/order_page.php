@@ -15,6 +15,7 @@
     'cancel_confirm' => 'Jā, atcelt pasūtījumu',
     'cancel_keep' => 'Paturēt pasūtījumu',
     'contact' => 'Kontaktinformācija',
+    'comment' => 'Komentārs konsultantam',
     'continue_shopping' => 'Turpināt iepirkties',
     'paid_next' => 'Paziņosim, kad pasūtījums būs gatavs.',
 ];

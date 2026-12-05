@@ -406,3 +406,6 @@
 2.0.149:
   - 'Add an offer-level popularity counter: add-to-cart and order creation now score the shade itself, not only its parent product. Offers gain a popularity|desc sort, and the existing name|asc sort keeps working and finally invalidates its cached list when an offer is created, deleted or restored.'
   - update_table_offers_add_popularity.php
+2.0.150:
+  - 'Register customer_comment textarea order property, sanitize/omit empty comments on Order save, and display non-empty customer comments in manager order emails.'
+  - add_order_property_customer_comment.php
