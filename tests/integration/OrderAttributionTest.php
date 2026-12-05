@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Session;
 use Logingrupa\StoreExtender\Classes\Event\Order\ExtendOrderControllerAttribution;
 use Logingrupa\StoreExtender\Classes\Event\Order\OrderAttributionHandler;
 use Logingrupa\StoreExtender\Classes\Helper\OrderAttributionContext;
+use Logingrupa\StoreExtender\Classes\Helper\ShareCartUrlHelper;
 use Logingrupa\StoreExtender\Classes\Middleware\AiReferrerCaptureMiddleware;
 use Logingrupa\StoreExtender\Updates\CreateTableOrderAttributions;
 use Lovata\OrdersShopaholic\Classes\Processor\CartProcessor;
@@ -235,5 +236,86 @@ class OrderAttributionTest extends StoreExtenderPluginTestCase
         $this->assertSame('AI Agent (B2B) (nc_lt_restock)', ExtendOrderControllerAttribution::formatChannelColumn($obB2bOrder->property));
         $this->assertSame('AI Agent (B2B) (nc_lt_restock)', $obB2bOrder->order_channel_display);
         $this->assertSame('Web', $obWebOrder->order_channel_display);
+    }
+
+    public function testSharedCartChannelStampsProjectsFiltersAndPlaysWithAiReferrerAndGa4(): void
+    {
+        Session::start();
+        Session::put(OrderAttributionContext::SESSION_KEY, [
+            'order_channel' => OrderAttributionContext::CHANNEL_SHARED_CART,
+            'agent_client' => null,
+            'verified' => false,
+            'handoff_id' => null,
+        ]);
+
+        $obSharedOrder = Order::create(['status_id' => 1, 'site_id' => 1]);
+        $obReloaded = Order::findOrFail($obSharedOrder->id);
+
+        $this->assertSame('shared_cart', $obReloaded->property['order_channel'] ?? null);
+        $this->assertArrayNotHasKey('agent_client', (array) $obReloaded->property);
+        $this->assertSame('Shared Cart', $obReloaded->order_channel_display);
+
+        $arFilteredIds = ExtendOrderControllerAttribution::applyChannelFilter(
+            Order::query(),
+            [OrderAttributionContext::CHANNEL_SHARED_CART]
+        )->pluck('id')->all();
+        $this->assertSame([$obSharedOrder->id], $arFilteredIds);
+
+        // Unverified shared_cart is overwritten by a later AI referrer (last-touch).
+        $obMiddleware = new AiReferrerCaptureMiddleware();
+        $obReq = Request::create('/lv', 'GET', ['utm_source' => 'chatgpt']);
+        $obReq->setLaravelSession(Session::driver());
+        $obMiddleware->handle($obReq, static fn () => response('ok'));
+        $arAfterRef = Session::get(OrderAttributionContext::SESSION_KEY);
+        $this->assertSame(OrderAttributionContext::CHANNEL_AI_REFERRAL, $arAfterRef['order_channel'] ?? null);
+        $this->assertSame('chatgpt', $arAfterRef['agent_client'] ?? null);
+
+        // GA4 PurchaseAttribution accepts shared_cart cleanly when GoogleAnalytics plugin is installed.
+        $sGaAttributionClass = 'Logingrupa\\GoogleAnalytics\\Classes\\Purchase\\PurchaseAttribution';
+        if (class_exists($sGaAttributionClass)) {
+            $obGaAttr = $sGaAttributionClass::fromRaw($obReloaded->property);
+            $this->assertNotNull($obGaAttr);
+            $this->assertSame('shared_cart', $obGaAttr->sOrderChannel);
+            $this->assertNull($obGaAttr->sAgentClient);
+        }
+    }
+
+    public function testShareCartUrlHelperFailsClosedUnderVersionSkewAndErrorsAndResolvesCartUrlBridge(): void
+    {
+        // Missing method (simulates AgentCommerce v1.6.0 skew) fails closed to null.
+        $this->assertNull(ShareCartUrlHelper::resolveFromCallable([self::class, 'nonExistentMethod']));
+
+        // Exception inside discovery callable fails closed to null.
+        $this->assertNull(ShareCartUrlHelper::resolveFromCallable([self::class, 'throwingShareUrlStub']));
+
+        // Valid callable returns normalized URL when route exists.
+        if (\Illuminate\Support\Facades\Route::has('agentcommerce.cart_share.show')) {
+            $this->assertSame(
+                'https://nc.test/cart/share',
+                ShareCartUrlHelper::resolveFromCallable([self::class, 'validShareUrlStub'])
+            );
+        }
+
+        // CheckoutUrlBridge resolves agentcommerce.handoff.resolveCartUrl to localized /checkout/cart.
+        $arResponses = Event::fire('agentcommerce.handoff.resolveCartUrl', [\October\Rain\Support\Facades\Site::getActiveSite(), 1]);
+        $sResolved = null;
+        foreach ((array) $arResponses as $mResp) {
+            if (is_string($mResp) && trim($mResp) !== '') {
+                $sResolved = $mResp;
+                break;
+            }
+        }
+        $this->assertNotNull($sResolved);
+        $this->assertStringEndsWith('/checkout/cart', (string) $sResolved);
+    }
+
+    public static function throwingShareUrlStub(): string
+    {
+        throw new \RuntimeException('simulated adapter error');
+    }
+
+    public static function validShareUrlStub(): string
+    {
+        return ' https://nc.test/cart/share ';
     }
 }

@@ -29,19 +29,11 @@ class CheckoutUrlBridge
     public function subscribe($obEvent): void
     {
         $obEvent->listen('agentcommerce.handoff.resolveCheckoutUrl', function ($obSite, $iSiteId = null): ?string {
-            $obTarget = $obSite instanceof SiteDefinition
-                ? $obSite
-                : (is_numeric($iSiteId) ? Site::getSiteFromId((int) $iSiteId) : null);
+            return $this->resolvePageUrl($obSite, $iSiteId, 'checkout');
+        });
 
-            if (! $obTarget instanceof SiteDefinition) {
-                return null;
-            }
-
-            try {
-                return SitePageUrl::make($obTarget, 'checkout', []);
-            } catch (Throwable) {
-                return null;
-            }
+        $obEvent->listen('agentcommerce.handoff.resolveCartUrl', function ($obSite, $iSiteId = null): ?string {
+            return $this->resolvePageUrl($obSite, $iSiteId, 'cart');
         });
 
         $obEvent->listen('agentcommerce.llms_txt.extend', function ($obSite = null, $obConfig = null, $sRootOrigin = '', $sBaseUrl = ''): array {
@@ -51,6 +43,23 @@ class CheckoutUrlBridge
                 is_string($sBaseUrl) ? $sBaseUrl : ''
             );
         });
+    }
+
+    private function resolvePageUrl(mixed $obSite, mixed $iSiteId, string $sPage): ?string
+    {
+        $obTarget = $obSite instanceof SiteDefinition
+            ? $obSite
+            : (is_numeric($iSiteId) ? Site::getSiteFromId((int) $iSiteId) : null);
+
+        if (! $obTarget instanceof SiteDefinition) {
+            return null;
+        }
+
+        try {
+            return SitePageUrl::make($obTarget, $sPage, []);
+        } catch (Throwable) {
+            return null;
+        }
     }
 
     /**

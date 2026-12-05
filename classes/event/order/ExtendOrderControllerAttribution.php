@@ -21,6 +21,7 @@ class ExtendOrderControllerAttribution
     /** @var array<string, string> */
     private const CHANNEL_LABELS = [
         OrderAttributionContext::CHANNEL_WEB => 'Web',
+        OrderAttributionContext::CHANNEL_SHARED_CART => 'Shared Cart',
         OrderAttributionContext::CHANNEL_AI_REFERRAL => 'AI Referral',
         OrderAttributionContext::CHANNEL_AGENT_BROWSER => 'AI Browser Agent',
         OrderAttributionContext::CHANNEL_AGENT_API => 'AI Agent (Handoff)',

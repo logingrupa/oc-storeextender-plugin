@@ -14,6 +14,7 @@ final class OrderAttributionContext
     public const PROJECTION_TABLE = 'logingrupa_storeextender_order_attributions';
 
     public const CHANNEL_WEB = 'web';
+    public const CHANNEL_SHARED_CART = 'shared_cart';
     public const CHANNEL_AI_REFERRAL = 'ai_referral';
     public const CHANNEL_AGENT_BROWSER = 'agent_browser';
     public const CHANNEL_AGENT_API = 'agent_api';
@@ -24,6 +25,7 @@ final class OrderAttributionContext
     /** @var list<string> */
     public const ALLOWED_CHANNEL_LIST = [
         self::CHANNEL_WEB,
+        self::CHANNEL_SHARED_CART,
         self::CHANNEL_AI_REFERRAL,
         self::CHANNEL_AGENT_BROWSER,
         self::CHANNEL_AGENT_API,

@@ -409,3 +409,5 @@
 2.0.150:
   - 'Register customer_comment textarea order property, sanitize/omit empty comments on Order save, and display non-empty customer comments in manager order emails.'
   - add_order_property_customer_comment.php
+2.0.151:
+  - 'Add shared_cart order attribution channel (OrderAttributionContext + ExtendOrderControllerAttribution), bridge agentcommerce.handoff.resolveCartUrl to localized /checkout/cart in CheckoutUrlBridge, and add soft-dependency ShareCartUrlHelper for cart sharing links.'
