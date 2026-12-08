@@ -62,27 +62,45 @@ class OfferConfidenceBatchTest extends StoreExtenderPluginTestCase
         parent::tearDown();
     }
 
-    public function testTheBatchMatchesPerFamilyOrderingAndSpendsOneQuery()
+    /**
+     * Confidence 2 > 4 > 3 > 1, so each family is asserted against that order directly.
+     * The per-family entry point delegates here, so it is not a second implementation to
+     * compare against.
+     */
+    public function testEveryFamilyIsOrderedOnOneQuery()
     {
         $this->makeOffer(1, 0.10);
         $this->makeOffer(2, 0.90);
         $this->makeOffer(3, 0.50);
         $this->makeOffer(4, 0.70);
 
-        $arBySlug = ['red' => [1, 2, 3], 'blue' => [3, 4], 'gold' => [2, 4, 1]];
-
-        $arExpected = [];
-        foreach ($arBySlug as $sSlug => $arOfferIdList) {
-            $arExpected[$sSlug] = ColorFamilyHelper::orderOfferIdsByConfidence($arOfferIdList);
-        }
-
-        $arActual = $this->captureQueries(function () use ($arBySlug) {
-            return ColorFamilyHelper::orderOfferIdsByConfidenceBatch($arBySlug);
+        $arActual = $this->captureQueries(function () {
+            return ColorFamilyHelper::orderOfferIdsByConfidenceBatch([
+                'red'  => [1, 2, 3],
+                'blue' => [3, 4],
+                'gold' => [2, 4, 1],
+            ]);
         }, $arQueryLog);
 
-        $this->assertSame($arExpected, $arActual, 'the batch must order every family exactly as the per-family call does');
-        $this->assertSame([2, 3, 1], $arActual['red'], 'highest confidence first');
+        $this->assertSame([2, 3, 1], $arActual['red']);
+        $this->assertSame([4, 3], $arActual['blue']);
+        $this->assertSame([2, 4, 1], $arActual['gold']);
         $this->assertCount(1, $arQueryLog, 'three families must cost one confidence read, not three');
+    }
+
+    /**
+     * The single-family entry point is a wrapper, so what is pinned is that unwrapping
+     * the one key does not lose the ordering.
+     */
+    public function testTheSingleFamilyEntryPointUnwrapsTheBatch()
+    {
+        $this->makeOffer(1, 0.10);
+        $this->makeOffer(2, 0.90);
+        $this->makeOffer(3, 0.50);
+
+        $this->assertSame([2, 3, 1], ColorFamilyHelper::orderOfferIdsByConfidence([1, 2, 3]));
+        $this->assertSame([], ColorFamilyHelper::orderOfferIdsByConfidence([]));
+        $this->assertSame([7], ColorFamilyHelper::orderOfferIdsByConfidence([7]));
     }
 
     /**
@@ -190,18 +208,18 @@ class OfferConfidenceBatchTest extends StoreExtenderPluginTestCase
      * The confidence read is the only query that joins the colors table, so the join is
      * what separates it from hasOfferColorColumn()'s schema check on the same table.
      *
-     * @param callable   $fnRun
+     * @param callable   $cbRun
      * @param array      $arQueryLog only the confidence reads, by reference
      * @param array|null $arFullLog  every query, by reference, for the no-query assertions
-     * @return mixed whatever $fnRun returns
+     * @return mixed whatever $cbRun returns
      */
-    protected function captureQueries($fnRun, &$arQueryLog, &$arFullLog = null)
+    protected function captureQueries($cbRun, &$arQueryLog, &$arFullLog = null)
     {
         DB::flushQueryLog();
         DB::enableQueryLog();
 
         try {
-            $mResult = $fnRun();
+            $mResult = $cbRun();
         }
         finally {
             $arFullLog = DB::getQueryLog();
@@ -236,11 +254,11 @@ class OfferConfidenceBatchTest extends StoreExtenderPluginTestCase
         ]);
     }
 
-    protected function createStubTable($sTableName, $fnDefineTable)
+    protected function createStubTable($sTableName, $cbDefineTable)
     {
         if (Schema::hasTable($sTableName)) {
             return;
         }
-        Schema::create($sTableName, $fnDefineTable);
+        Schema::create($sTableName, $cbDefineTable);
     }
 }

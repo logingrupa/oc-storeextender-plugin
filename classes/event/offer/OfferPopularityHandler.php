@@ -64,12 +64,9 @@ class OfferPopularityHandler
     }
 
     /**
-     * Reading the positions, the settings and the write itself all sit inside the guard.
-     * shopaholic.order.created fires after DB::commit(), so the order itself is already
-     * safe, but it still runs synchronously before the cart is cleared and the checkout
-     * response is returned - a throw here would break a paid order's response over a
-     * popularity point. The cart.add path has the sharper exposure: its UPDATE can wait
-     * on the FOR UPDATE locks another shopper's checkout holds across the gateway call.
+     * Everything the scoring touches sits inside the guard. The order is committed before
+     * shopaholic.order.created, but this still runs before the checkout response, so a
+     * throw would cost a placed order its response over a popularity point.
      */
     protected function score(string $sSignal, callable $cbScore): void
     {

@@ -99,21 +99,11 @@ class ColorFamilyHelper
      * untouched.
      *
      * @param array $arOfferIdList
-     * @return list<int> confidence ordered, reindexed
+     * @return array reindexed, confidence ordered, element types untouched
      */
     public static function orderOfferIdsByConfidence(array $arOfferIdList): array
     {
-        $arOfferIdList = array_values($arOfferIdList);
-        if (count($arOfferIdList) < 2) {
-            return $arOfferIdList;
-        }
-
-        $arConfidenceByOfferId = static::readOfferColorColumn($arOfferIdList, 'confidence');
-        if (empty($arConfidenceByOfferId)) {
-            return $arOfferIdList;
-        }
-
-        return static::sortByConfidence($arOfferIdList, $arConfidenceByOfferId);
+        return static::orderOfferIdsByConfidenceBatch([$arOfferIdList])[0];
     }
 
     /**
@@ -122,7 +112,7 @@ class ColorFamilyHelper
      * slug: each list is positioned against itself, never against the union.
      *
      * @param array<string, array> $arOfferIdListBySlug
-     * @return array<string, list<int>> same keys, each list confidence ordered
+     * @return array<string, array> same keys, each list reindexed and confidence ordered
      */
     public static function orderOfferIdsByConfidenceBatch(array $arOfferIdListBySlug): array
     {
@@ -161,9 +151,9 @@ class ColorFamilyHelper
      * Confidence descending, unscored offers after every scored one, ties and the
      * tail in the incoming order.
      *
-     * @param list<int> $arOfferIdList
-     * @param array     $arConfidenceByOfferId
-     * @return list<int>
+     * @param array $arOfferIdList reindexed by the caller
+     * @param array $arConfidenceByOfferId
+     * @return array
      */
     protected static function sortByConfidence(array $arOfferIdList, array $arConfidenceByOfferId): array
     {
