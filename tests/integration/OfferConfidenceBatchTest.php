@@ -82,9 +82,11 @@ class OfferConfidenceBatchTest extends StoreExtenderPluginTestCase
             ]);
         }, $arQueryLog);
 
-        $this->assertSame([2, 3, 1], $arActual['red']);
-        $this->assertSame([4, 3], $arActual['blue']);
-        $this->assertSame([2, 4, 1], $arActual['gold']);
+        $this->assertSame(
+            ['red' => [2, 3, 1], 'blue' => [4, 3], 'gold' => [2, 4, 1]],
+            $arActual,
+            'every family keeps its key, its position in the map, and its own order'
+        );
         $this->assertCount(1, $arQueryLog, 'three families must cost one confidence read, not three');
     }
 
