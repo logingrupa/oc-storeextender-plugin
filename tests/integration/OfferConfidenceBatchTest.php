@@ -106,6 +106,24 @@ class OfferConfidenceBatchTest extends StoreExtenderPluginTestCase
     }
 
     /**
+     * assertSame compares keys, and a list that already starts at 0 cannot tell a
+     * reindexing apart from a passthrough, so the inputs here carry non-zero keys.
+     */
+    public function testASparseKeyedListComesBackAsAList()
+    {
+        $this->makeOffer(1, 0.10);
+        $this->makeOffer(2, 0.90);
+        $this->makeOffer(3, 0.50);
+
+        $this->assertSame([2, 3, 1], ColorFamilyHelper::orderOfferIdsByConfidence([5 => 1, 9 => 2, 12 => 3]));
+        $this->assertSame([7], ColorFamilyHelper::orderOfferIdsByConfidence([3 => 7]));
+        $this->assertSame(
+            ['red' => [2, 1]],
+            ColorFamilyHelper::orderOfferIdsByConfidenceBatch(['red' => [4 => 1, 8 => 2]])
+        );
+    }
+
+    /**
      * The tie-break is the incoming position, so it has to be read per family. Scored
      * against the union instead, a family whose own order differs from the union's
      * would silently reorder.

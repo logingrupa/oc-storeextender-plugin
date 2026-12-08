@@ -66,7 +66,9 @@ class OfferPopularityHandler
     /**
      * Everything the scoring touches sits inside the guard. The order is committed before
      * shopaholic.order.created, but this still runs before the checkout response, so a
-     * throw would cost a placed order its response over a popularity point.
+     * throw would cost a placed order its response over a popularity point. The cart.add
+     * path is the sharper one: its UPDATE can wait on the FOR UPDATE locks another
+     * shopper's checkout holds across the gateway call.
      */
     protected function score(string $sSignal, callable $cbScore): void
     {
