@@ -110,10 +110,14 @@ class OfferConfidenceBatchTest extends StoreExtenderPluginTestCase
 
         $arActual = $this->captureQueries(function () {
             return ColorFamilyHelper::orderOfferIdsByConfidenceBatch(['red' => [1], 'blue' => []]);
-        }, $arQueryLog);
+        }, $arQueryLog, $arFullLog);
 
         $this->assertSame(['red' => [1], 'blue' => []], $arActual);
-        $this->assertSame([], $arQueryLog, 'nothing to rank must not reach the database');
+        $this->assertSame(
+            [],
+            array_column($arFullLog, 'query'),
+            'nothing to rank must not reach the database at all, schema check included'
+        );
     }
 
     public function testTheConfidenceReadCarriesNoSortOrderAndBindsNothing()
@@ -185,11 +189,12 @@ class OfferConfidenceBatchTest extends StoreExtenderPluginTestCase
      * The confidence read is the only query that joins the colors table, so the join is
      * what separates it from hasOfferColorColumn()'s schema check on the same table.
      *
-     * @param callable $fnRun
-     * @param array    $arQueryLog only the confidence reads, by reference
+     * @param callable   $fnRun
+     * @param array      $arQueryLog only the confidence reads, by reference
+     * @param array|null $arFullLog  every query, by reference, for the no-query assertions
      * @return mixed whatever $fnRun returns
      */
-    protected function captureQueries($fnRun, &$arQueryLog)
+    protected function captureQueries($fnRun, &$arQueryLog, &$arFullLog = null)
     {
         DB::flushQueryLog();
         DB::enableQueryLog();
@@ -198,8 +203,9 @@ class OfferConfidenceBatchTest extends StoreExtenderPluginTestCase
             $mResult = $fnRun();
         }
         finally {
+            $arFullLog = DB::getQueryLog();
             $arQueryLog = array_values(array_filter(
-                DB::getQueryLog(),
+                $arFullLog,
                 static fn (array $arQuery): bool => stripos($arQuery['query'], 'offer_colors') !== false
                     && stripos($arQuery['query'], 'join') !== false
             ));

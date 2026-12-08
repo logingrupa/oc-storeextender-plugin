@@ -7,12 +7,11 @@ use Lovata\Shopaholic\Models\Offer;
 
 /**
  * Both sort lists are stored with CCache::forever, so a key that is never cleared is
- * never corrected either. Until this was added, the provider only cleared on create,
- * delete and restore, which left a RENAMED offer sitting in its old position in the
- * /pr/:slug/:offer? colour table (pages/product-info.htm asks for name|asc by name)
- * until some unrelated offer happened to be created or deleted.
+ * never corrected either. The /pr/:slug/:offer? colour table asks for name|asc by name
+ * (pages/product-info.htm), so the order only follows a rename if that key is dropped.
  *
- * What is asserted is which key a save invalidates, not the cache write itself.
+ * What is asserted is which key an update invalidates, and which event carries it, not
+ * the cache write itself.
  */
 class OfferSortingProviderClearTest extends StoreExtenderPluginTestCase
 {
@@ -55,16 +54,48 @@ class OfferSortingProviderClearTest extends StoreExtenderPluginTestCase
     }
 
     /**
-     * created already drops both keys. Repeating it here would be a second rebuild, and
-     * wasChanged() cannot be trusted on insert anyway: an untouched default like
-     * popularity is absent from the change set, so a new offer would miss that list.
+     * The guard against this binding: Model::finishSave() fires saved whether or not the
+     * row was dirty, while syncChanges() only runs inside performUpdate() when it was. On
+     * saved, a clean save therefore re-reads the PREVIOUS save's wasChanged() values and
+     * drops a key nothing moved. updated fires only after syncChanges(), and never on an
+     * insert, which the created listener already covers.
      */
-    public function testANewOfferIsLeftToTheCreatedListener()
+    public function testTheChangeListenerIsBoundToUpdatedAndNotSaved()
+    {
+        $obSpy = new class {
+            /** @var array<string, mixed> */
+            public $arListenerList = [];
+
+            public function listen($sEvent, $mHandler)
+            {
+                $this->arListenerList[$sEvent] = $mHandler;
+            }
+        };
+
+        (new OfferSortingProvider())->subscribe($obSpy);
+
+        $this->assertArrayHasKey('eloquent.updated: '.Offer::class, $obSpy->arListenerList);
+        $this->assertArrayNotHasKey(
+            'eloquent.saved: '.Offer::class,
+            $obSpy->arListenerList,
+            'saved fires on a clean save with stale changes, so it must not carry this'
+        );
+    }
+
+    /**
+     * No insert special case remains: eloquent.updated cannot fire on one, so the flag is
+     * not consulted. Keeping a wasRecentlyCreated guard here would skip a rename made on
+     * an instance created earlier in the same request, because the flag stays true.
+     */
+    public function testARecentlyCreatedInstanceStillResolvesARename()
     {
         $obOffer = $this->makeSavedOffer(['name' => 'Ruby Red']);
         $obOffer->wasRecentlyCreated = true;
 
-        $this->assertSame([], (new OfferSortingProvider())->resolveChangedSortingList($obOffer));
+        $this->assertSame(
+            [OfferSortingProvider::SORT_NAME_ASC],
+            (new OfferSortingProvider())->resolveChangedSortingList($obOffer)
+        );
     }
 
     public function testSomethingOtherThanAnOfferInvalidatesNothing()
