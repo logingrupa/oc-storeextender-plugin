@@ -73,9 +73,8 @@ final class OfferSortingProvider
     }
 
     /**
-     * A rename reorders name|asc, so renaming without this left the /pr/ colour table in
-     * its old order until some other offer was created or deleted - the lists are stored
-     * with CCache::forever and never expire on their own.
+     * The sorted id lists are stored with CCache::forever and never expire on their own, so
+     * a rename has to drop name|asc for the order to follow.
      *
      * Only the key whose column moved is dropped: a price or quantity save is the common
      * case and must not cost a 6.7k-id rebuild. A brand new offer is skipped here because
