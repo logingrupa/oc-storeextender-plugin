@@ -64,10 +64,12 @@ class OfferPopularityHandler
     }
 
     /**
-     * Reading the positions, the settings and the write itself all sit inside the guard:
-     * this runs synchronously inside checkout, where OrderStockLockHandler holds FOR
-     * UPDATE locks on the offers table across the payment gateway call, so any throw
-     * here would fail a paid order over a popularity point.
+     * Reading the positions, the settings and the write itself all sit inside the guard.
+     * shopaholic.order.created fires after DB::commit(), so the order itself is already
+     * safe, but it still runs synchronously before the cart is cleared and the checkout
+     * response is returned - a throw here would break a paid order's response over a
+     * popularity point. The cart.add path has the sharper exposure: its UPDATE can wait
+     * on the FOR UPDATE locks another shopper's checkout holds across the gateway call.
      */
     protected function score(string $sSignal, callable $cbScore): void
     {

@@ -14,11 +14,15 @@ use Lovata\Shopaholic\Models\Offer;
  * twice: whereIn() would collapse [5, 5] into a single increment, which is why the
  * occurrences are counted and multiplied into a CASE expression instead.
  *
- * Rows are addressed in ascending id order to match the order OrderStockLockHandler
- * takes its FOR UPDATE locks in, which is what keeps the two from deadlocking.
+ * Rows are addressed in ascending id order so this write tends to take locks in the same
+ * order OrderStockLockHandler does. InnoDB acquires locks in access-path order, not in
+ * binding order, so treat this as reducing deadlock odds rather than ruling them out.
  *
- * The write goes through the base query builder: Eloquent's increment() would stamp
- * updated_at on every scored offer.
+ * The write is one raw bound statement rather than Eloquent: increment() would stamp
+ * updated_at on every scored offer. It therefore fires no model event, so a score does not
+ * invalidate the cached OfferListStore popularity|desc list. Nothing reads that key today
+ * (every storefront offer sort is price|asc or name|asc), so a storefront offer sort by
+ * popularity has to bring its own invalidation.
  *
  * Failures propagate. OfferPopularityHandler owns the fail-open, because it is the
  * boundary that runs inside checkout; a console caller wants the exception.

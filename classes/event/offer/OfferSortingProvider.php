@@ -39,6 +39,7 @@ final class OfferSortingProvider
         $obEvent->listen('eloquent.created: '.Offer::class, [$this, 'clearCachedLists']);
         $obEvent->listen('eloquent.deleted: '.Offer::class, [$this, 'clearCachedLists']);
         $obEvent->listen('eloquent.restored: '.Offer::class, [$this, 'clearCachedLists']);
+        $obEvent->listen('eloquent.saved: '.Offer::class, [$this, 'clearChangedLists']);
     }
 
     /**
@@ -68,9 +69,63 @@ final class OfferSortingProvider
      */
     public function clearCachedLists(): void
     {
-        DB::connection()->afterCommit(function () {
-            OfferListStore::instance()->sorting->clear(self::SORT_POPULARITY_DESC);
-            OfferListStore::instance()->sorting->clear(self::SORT_NAME_ASC);
+        $this->clearList([self::SORT_POPULARITY_DESC, self::SORT_NAME_ASC]);
+    }
+
+    /**
+     * A rename reorders name|asc, so renaming without this left the /pr/ colour table in
+     * its old order until some other offer was created or deleted - the lists are stored
+     * with CCache::forever and never expire on their own.
+     *
+     * Only the key whose column moved is dropped: a price or quantity save is the common
+     * case and must not cost a 6.7k-id rebuild. A brand new offer is skipped here because
+     * the created listener already drops both keys, and wasChanged() would not report an
+     * untouched default like popularity on insert.
+     *
+     * @param  mixed  $obOffer
+     */
+    public function clearChangedLists($obOffer): void
+    {
+        $this->clearList($this->resolveChangedSortingList($obOffer));
+    }
+
+    /**
+     * Separate from the clearing so the decision can be asserted without a cache or a
+     * transaction, and so this class stays final.
+     *
+     * @param  mixed  $obOffer
+     * @return list<string> the keys this save invalidated, in key order
+     */
+    public function resolveChangedSortingList($obOffer): array
+    {
+        if (!$obOffer instanceof Offer || $obOffer->wasRecentlyCreated) {
+            return [];
+        }
+
+        $arSortingList = [];
+        if ($obOffer->wasChanged('name')) {
+            $arSortingList[] = self::SORT_NAME_ASC;
+        }
+        if ($obOffer->wasChanged('popularity')) {
+            $arSortingList[] = self::SORT_POPULARITY_DESC;
+        }
+
+        return $arSortingList;
+    }
+
+    /**
+     * @param  list<string>  $arSortingList
+     */
+    protected function clearList(array $arSortingList): void
+    {
+        if (empty($arSortingList)) {
+            return;
+        }
+
+        DB::connection()->afterCommit(function () use ($arSortingList) {
+            foreach ($arSortingList as $sSorting) {
+                OfferListStore::instance()->sorting->clear($sSorting);
+            }
         });
     }
 
