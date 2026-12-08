@@ -39,6 +39,8 @@ final class OfferSortingProvider
         $obEvent->listen('eloquent.created: '.Offer::class, [$this, 'clearCachedLists']);
         $obEvent->listen('eloquent.deleted: '.Offer::class, [$this, 'clearCachedLists']);
         $obEvent->listen('eloquent.restored: '.Offer::class, [$this, 'clearCachedLists']);
+        // updated, not saved: saved fires on a clean save too, carrying the previous
+        // save's wasChanged() values.
         $obEvent->listen('eloquent.updated: '.Offer::class, [$this, 'clearChangedLists']);
     }
 
@@ -73,16 +75,8 @@ final class OfferSortingProvider
     }
 
     /**
-     * The sorted id lists are stored with CCache::forever and never expire on their own, so
-     * a rename has to drop name|asc for the order to follow.
-     *
-     * Only the key whose column moved is dropped: a price or quantity save is the common
-     * case and must not cost a 6.7k-id rebuild.
-     *
-     * Bound to eloquent.updated, not eloquent.saved: syncChanges() runs inside
-     * performUpdate() only when the row was dirty, while saved fires either way, so a clean
-     * save would re-read the previous save's wasChanged() values. updated cannot fire on an
-     * insert, which the created listener already covers.
+     * CCache::forever, so only an explicit clear reorders a key. Only the key whose column
+     * moved is dropped: a price or quantity save must not cost a 6.7k-id rebuild.
      *
      * @param  mixed  $obOffer
      */

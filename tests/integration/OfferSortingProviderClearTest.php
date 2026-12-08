@@ -2,7 +2,10 @@
 
 require_once __DIR__ . '/../StoreExtenderPluginTestCase.php';
 
+use Illuminate\Events\Dispatcher;
+use Kharanenka\Helper\CCache;
 use Logingrupa\StoreExtender\Classes\Event\Offer\OfferSortingProvider;
+use Lovata\Shopaholic\Classes\Store\Offer\SortingListStore;
 use Lovata\Shopaholic\Models\Offer;
 
 /**
@@ -98,6 +101,47 @@ class OfferSortingProviderClearTest extends StoreExtenderPluginTestCase
         );
     }
 
+    /**
+     * The whole chain on one real dispatch: binding, callback, afterCommit and the store
+     * clear. The resolver tests and the dispatcher spy both still pass if the callback
+     * stops clearing, so this is the test that holds the behaviour.
+     */
+    public function testTheRealUpdatedEventDropsOnlyTheRenamedKey()
+    {
+        $this->seedSortingCache(OfferSortingProvider::SORT_NAME_ASC, [9, 8]);
+        $this->seedSortingCache(OfferSortingProvider::SORT_POPULARITY_DESC, [7, 6]);
+
+        $obDispatcher = new Dispatcher();
+        (new OfferSortingProvider())->subscribe($obDispatcher);
+
+        $obDispatcher->dispatch(
+            'eloquent.updated: '.Offer::class,
+            [$this->makeSavedOffer(['name' => 'Ruby Red'])]
+        );
+
+        $this->assertSame([], $this->readSortingCache(OfferSortingProvider::SORT_NAME_ASC), 'the rename must drop name|asc');
+        $this->assertSame([7, 6], $this->readSortingCache(OfferSortingProvider::SORT_POPULARITY_DESC), 'popularity|desc must survive a rename');
+    }
+
+    /**
+     * A clean save reaching the listener must leave both keys alone. Paired with the
+     * binding assertion: that one pins which event carries it, this one pins that an
+     * unchanged row costs no rebuild even if the event does arrive.
+     */
+    public function testTheRealUpdatedEventOnAnUnchangedOfferDropsNothing()
+    {
+        $this->seedSortingCache(OfferSortingProvider::SORT_NAME_ASC, [9, 8]);
+        $this->seedSortingCache(OfferSortingProvider::SORT_POPULARITY_DESC, [7, 6]);
+
+        $obDispatcher = new Dispatcher();
+        (new OfferSortingProvider())->subscribe($obDispatcher);
+
+        $obDispatcher->dispatch('eloquent.updated: '.Offer::class, [$this->makeSavedOffer(['quantity' => 7])]);
+
+        $this->assertSame([9, 8], $this->readSortingCache(OfferSortingProvider::SORT_NAME_ASC));
+        $this->assertSame([7, 6], $this->readSortingCache(OfferSortingProvider::SORT_POPULARITY_DESC));
+    }
+
     public function testSomethingOtherThanAnOfferInvalidatesNothing()
     {
         $obProvider = new OfferSortingProvider();
@@ -121,6 +165,25 @@ class OfferSortingProviderClearTest extends StoreExtenderPluginTestCase
      *
      * @param  array<string, mixed>  $arAttributeList
      */
+    /**
+     * Written with the store's own tags and key so the assertion reads what production
+     * reads, without building Shopaholic's SQLite-incompatible schema.
+     *
+     * @param list<int> $arOfferIdList
+     */
+    protected function seedSortingCache(string $sSorting, array $arOfferIdList): void
+    {
+        CCache::forever([SortingListStore::class], $sSorting, $arOfferIdList);
+    }
+
+    /**
+     * @return array
+     */
+    protected function readSortingCache(string $sSorting): array
+    {
+        return (array) CCache::get([SortingListStore::class], $sSorting);
+    }
+
     protected function makeSavedOffer(array $arAttributeList): Offer
     {
         $obOffer = new Offer();

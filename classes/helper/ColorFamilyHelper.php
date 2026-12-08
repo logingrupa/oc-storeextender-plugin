@@ -99,10 +99,11 @@ class ColorFamilyHelper
      * untouched.
      *
      * @param array $arOfferIdList
-     * @return array
+     * @return list<int> confidence ordered, reindexed
      */
     public static function orderOfferIdsByConfidence(array $arOfferIdList): array
     {
+        $arOfferIdList = array_values($arOfferIdList);
         if (count($arOfferIdList) < 2) {
             return $arOfferIdList;
         }
@@ -121,10 +122,12 @@ class ColorFamilyHelper
      * slug: each list is positioned against itself, never against the union.
      *
      * @param array<string, array> $arOfferIdListBySlug
-     * @return array<string, array> same keys, each list confidence ordered
+     * @return array<string, list<int>> same keys, each list confidence ordered
      */
     public static function orderOfferIdsByConfidenceBatch(array $arOfferIdListBySlug): array
     {
+        $arOfferIdListBySlug = array_map('array_values', $arOfferIdListBySlug);
+
         $arUnion = [];
         foreach ($arOfferIdListBySlug as $arOfferIdList) {
             if (count($arOfferIdList) < 2) {
@@ -158,13 +161,12 @@ class ColorFamilyHelper
      * Confidence descending, unscored offers after every scored one, ties and the
      * tail in the incoming order.
      *
-     * @param array $arOfferIdList
-     * @param array $arConfidenceByOfferId
-     * @return array
+     * @param list<int> $arOfferIdList
+     * @param array     $arConfidenceByOfferId
+     * @return list<int>
      */
     protected static function sortByConfidence(array $arOfferIdList, array $arConfidenceByOfferId): array
     {
-        $arOfferIdList = array_values($arOfferIdList);
         $arPositionByOfferId = array_flip($arOfferIdList);
         usort(
             $arOfferIdList,
@@ -240,8 +242,9 @@ class ColorFamilyHelper
         $sOfferTable = (new Offer)->getTable();
         $sColorTable = (new OfferColor)->getTable();
 
-        // reorder() drops Sortable's ORDER BY sort_order, which pluck() discards anyway.
-        // whereIntegerInRaw() casts each id and binds nothing, so the union costs no placeholders.
+        // reorder() drops Sortable's ORDER BY sort_order: the result is keyed by offer id,
+        // so row order never reaches the caller. whereIntegerInRaw() casts each id and binds
+        // nothing, so the union costs no placeholders.
         return Offer::query()
             ->reorder()
             ->join($sColorTable, $sColorTable.'.offer_uuid', '=', $sOfferTable.'.external_id')
