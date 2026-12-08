@@ -20,9 +20,9 @@ use Lovata\Shopaholic\Models\Offer;
  *
  * The write is one raw bound statement rather than Eloquent: increment() would stamp
  * updated_at on every scored offer. It therefore fires no model event, so a score does not
- * invalidate the cached OfferListStore popularity|desc list. Nothing reads that key today
- * (every storefront offer sort is price|asc or name|asc), so a storefront offer sort by
- * popularity has to bring its own invalidation.
+ * invalidate the cached OfferListStore popularity|desc list. No storefront offer sort asks
+ * for that key today (every popularity|desc in the theme is a ProductList or
+ * ProductCollection), so an offer sort by popularity has to bring its own invalidation.
  *
  * Failures propagate. OfferPopularityHandler owns the fail-open, because it is the
  * boundary that runs inside checkout; a console caller wants the exception.

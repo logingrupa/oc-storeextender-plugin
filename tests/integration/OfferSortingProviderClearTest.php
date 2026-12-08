@@ -13,8 +13,8 @@ use Lovata\Shopaholic\Models\Offer;
  * never corrected either. The /pr/:slug/:offer? colour table asks for name|asc by name
  * (pages/product-info.htm), so the order only follows a rename if that key is dropped.
  *
- * What is asserted is which key an update invalidates, and which event carries it, not
- * the cache write itself.
+ * What is asserted is which key an update invalidates, which event carries it, and that
+ * the clear reaches the store's cache.
  */
 class OfferSortingProviderClearTest extends StoreExtenderPluginTestCase
 {
@@ -86,9 +86,9 @@ class OfferSortingProviderClearTest extends StoreExtenderPluginTestCase
     }
 
     /**
-     * No insert special case remains: eloquent.updated cannot fire on one, so the flag is
-     * not consulted. Keeping a wasRecentlyCreated guard here would skip a rename made on
-     * an instance created earlier in the same request, because the flag stays true.
+     * wasRecentlyCreated is deliberately not consulted: it stays true for the rest of the
+     * request, so a guard on it would skip a rename made on an instance created earlier in
+     * the same request. eloquent.updated cannot fire on an insert anyway.
      */
     public function testARecentlyCreatedInstanceStillResolvesARename()
     {
@@ -124,11 +124,11 @@ class OfferSortingProviderClearTest extends StoreExtenderPluginTestCase
     }
 
     /**
-     * A clean save reaching the listener must leave both keys alone. Paired with the
-     * binding assertion: that one pins which event carries it, this one pins that an
-     * unchanged row costs no rebuild even if the event does arrive.
+     * The common import save. Paired with the binding assertion: that one pins which
+     * event carries the clear, this one pins that a row whose sorted columns held still
+     * costs no rebuild once the event arrives.
      */
-    public function testTheRealUpdatedEventOnAnUnchangedOfferDropsNothing()
+    public function testTheRealUpdatedEventOnAnUnsortedColumnDropsNothing()
     {
         $this->seedSortingCache(OfferSortingProvider::SORT_NAME_ASC, [9, 8]);
         $this->seedSortingCache(OfferSortingProvider::SORT_POPULARITY_DESC, [7, 6]);
@@ -160,12 +160,6 @@ class OfferSortingProviderClearTest extends StoreExtenderPluginTestCase
     }
 
     /**
-     * syncChanges() is what Eloquent itself calls after a successful save, so this is the
-     * state a real saved model is in when the listener runs.
-     *
-     * @param  array<string, mixed>  $arAttributeList
-     */
-    /**
      * Written with the store's own tags and key so the assertion reads what production
      * reads, without building Shopaholic's SQLite-incompatible schema.
      *
@@ -184,6 +178,12 @@ class OfferSortingProviderClearTest extends StoreExtenderPluginTestCase
         return (array) CCache::get([SortingListStore::class], $sSorting);
     }
 
+    /**
+     * syncChanges() is what Eloquent itself calls after a successful save, so this is the
+     * state a real saved model is in when the listener runs.
+     *
+     * @param  array<string, mixed>  $arAttributeList
+     */
     protected function makeSavedOffer(array $arAttributeList): Offer
     {
         $obOffer = new Offer();

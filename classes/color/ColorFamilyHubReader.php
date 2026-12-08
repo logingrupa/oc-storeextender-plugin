@@ -38,9 +38,6 @@ class ColorFamilyHubReader
     /** @var array<string, array> per-request memo of the live shade ids, keyed by family slug */
     protected $arOfferIdListMemo = [];
 
-    /** @var array|null per-request memo of the active offer id list */
-    protected $arActiveOfferIdListMemo = null;
-
     /** @var array|null the active offer ids flipped for isset() lookups, built once per request */
     protected $arActiveOfferIdSetMemo = null;
 
@@ -318,26 +315,16 @@ class ColorFamilyHubReader
     }
 
     /**
+     * The store memoizes the list itself, so only the flip is worth holding here.
+     *
      * @return array active offer ids as keys, so a membership test costs no rescan
      */
     protected function getActiveOfferIdSet(): array
     {
         if ($this->arActiveOfferIdSetMemo === null) {
-            $this->arActiveOfferIdSetMemo = array_flip($this->getActiveOfferIdList());
+            $this->arActiveOfferIdSetMemo = array_flip((array) OfferListStore::instance()->active->get());
         }
 
         return $this->arActiveOfferIdSetMemo;
-    }
-
-    /**
-     * @return array every active offer id
-     */
-    protected function getActiveOfferIdList(): array
-    {
-        if ($this->arActiveOfferIdListMemo === null) {
-            $this->arActiveOfferIdListMemo = (array) OfferListStore::instance()->active->get();
-        }
-
-        return $this->arActiveOfferIdListMemo;
     }
 }

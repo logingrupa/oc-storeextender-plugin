@@ -121,10 +121,10 @@ class WarmImageDerivativesJobTest extends TestCase
     }
 
     /**
-     * The swatch slot was added to PRODUCT_PREVIEW_SLOT_LIST in 2.0.139: a product
-     * preview stands in as the swatch when an offer carries no image of its own, which
-     * checkout and the AgentCommerce handoff both rely on. It is still not asked for the
-     * sheet preview slot, because no product box is ever drawn at that size.
+     * PRODUCT_PREVIEW_SLOT_LIST carries the swatch slot: a product preview stands in as
+     * the swatch when an offer has no image of its own, which checkout and the
+     * AgentCommerce handoff both rely on. It is not asked for the sheet preview slot,
+     * because no product box is ever drawn at that size.
      */
     public function testAWatchedProductPreviewPictureIsAskedForTheSwatchAndBothHeroSlots()
     {
