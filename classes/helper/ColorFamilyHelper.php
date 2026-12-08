@@ -111,8 +111,8 @@ class ColorFamilyHelper
      * every family costs one query instead of one per family. Tie order is per
      * slug: each list is positioned against itself, never against the union.
      *
-     * @param array<string, array> $arOfferIdListBySlug
-     * @return array<string, array> same keys, each list reindexed and confidence ordered
+     * @param array<int|string, array> $arOfferIdListBySlug
+     * @return array<int|string, array> same keys, each list reindexed and confidence ordered
      */
     public static function orderOfferIdsByConfidenceBatch(array $arOfferIdListBySlug): array
     {
