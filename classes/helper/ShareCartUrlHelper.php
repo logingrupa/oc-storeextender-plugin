@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace Logingrupa\StoreExtender\Classes\Helper;
 
-use Illuminate\Support\Facades\Route;
 use System\Models\SiteDefinition;
-use Throwable;
 
 /**
  * Soft-dependency resolver for the absolute /cart/share base URL exposed to cart partials.
@@ -30,16 +28,6 @@ final class ShareCartUrlHelper
      */
     public static function resolveFromCallable(array $arCallable, ?SiteDefinition $obSite = null): ?string
     {
-        if (!Route::has(self::SHARE_ROUTE_NAME) || !is_callable($arCallable)) {
-            return null;
-        }
-
-        try {
-            $mUrl = $arCallable($obSite);
-
-            return is_string($mUrl) && trim($mUrl) !== '' ? trim($mUrl) : null;
-        } catch (Throwable) {
-            return null;
-        }
+        return AgentCommerceUrlHelper::resolveFromCallable(self::SHARE_ROUTE_NAME, $arCallable, $obSite);
     }
 }

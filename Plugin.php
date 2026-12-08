@@ -87,6 +87,7 @@ use Logingrupa\StoreExtender\Classes\Event\AgentCommerce\ShippingBridge;
 use Logingrupa\StoreExtender\Classes\Event\AgentCommerce\CheckoutUrlBridge;
 use Logingrupa\StoreExtender\Classes\Event\AgentCommerce\CollectionCatalogBridge;
 use Logingrupa\StoreExtender\Classes\Event\AgentCommerce\HandoffBrandingBridge;
+use Logingrupa\StoreExtender\Classes\Event\AgentCommerce\OfferPopularityBridge;
 use Logingrupa\StoreExtender\Classes\Event\AgentCommerce\ProductContentBridge;
 //Product events
 use Logingrupa\StoreExtender\Classes\Event\Product\ExtendProductFieldsHandler as StoreExtenderExtendProductFieldsHandler;
@@ -354,6 +355,7 @@ class Plugin extends PluginBase
         Event::subscribe(ShippingBridge::class);
         Event::subscribe(CheckoutUrlBridge::class);
         Event::subscribe(CollectionCatalogBridge::class);
+        Event::subscribe(OfferPopularityBridge::class);
         Event::subscribe(HandoffBrandingBridge::class);
         Event::subscribe(ProductContentBridge::class);
         //Offer sorting by popularity and by name

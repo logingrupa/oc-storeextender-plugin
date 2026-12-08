@@ -411,3 +411,5 @@
   - add_order_property_customer_comment.php
 2.0.151:
   - 'Add shared_cart order attribution channel (OrderAttributionContext + ExtendOrderControllerAttribution), bridge agentcommerce.handoff.resolveCartUrl to localized /checkout/cart in CheckoutUrlBridge, and add soft-dependency ShareCartUrlHelper for cart sharing links.'
+2.0.152:
+  - 'Add OfferPopularityBridge exposing offer-level popularity scores (via covering se_offer_popularity_idx with host/database/shop-isolated 5-minute cache) to AgentCommerce v1.8.0+ lookup sorting, and extract shared soft-dependency AgentCommerceUrlHelper for /llms.txt, /mcp/server-card, and /cart/share storefront URL resolution.'
