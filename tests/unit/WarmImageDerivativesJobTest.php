@@ -120,13 +120,19 @@ class WarmImageDerivativesJobTest extends TestCase
         $this->assertSame([self::PREVIEW_ASK], $obFile->arAskList);
     }
 
-    public function testAWatchedProductPreviewPictureIsAskedForTheTwoHeroSlotsOnly()
+    /**
+     * The swatch slot was added to PRODUCT_PREVIEW_SLOT_LIST in 2.0.139: a product
+     * preview stands in as the swatch when an offer carries no image of its own, which
+     * checkout and the AgentCommerce handoff both rely on. It is still not asked for the
+     * sheet preview slot, because no product box is ever drawn at that size.
+     */
+    public function testAWatchedProductPreviewPictureIsAskedForTheSwatchAndBothHeroSlots()
     {
         $obFile = $this->makeRecordingFile(Product::class, 'preview_image', 366);
         $this->makeJob($obFile)->handle();
 
-        $this->assertSame([self::HERO_ASK, self::HERO_PHONE_ASK], $obFile->arAskList);
-        $this->assertNotContains(self::SWATCH_ASK, $obFile->arAskList);
+        $this->assertSame([self::SWATCH_ASK, self::HERO_ASK, self::HERO_PHONE_ASK], $obFile->arAskList);
+        $this->assertNotContains(self::PREVIEW_ASK, $obFile->arAskList);
     }
 
     public function testAProductGalleryPictureIsWarmedInNoSlot()
