@@ -41,6 +41,9 @@ class ColorFamilyHubReader
     /** @var array|null per-request memo of the active offer id list */
     protected $arActiveOfferIdListMemo = null;
 
+    /** @var array|null the active offer ids flipped for isset() lookups, built once per request */
+    protected $arActiveOfferIdSetMemo = null;
+
     /**
      * Every family this shop can show a page for, collections first in
      * taxonomy order, then colors. A family with no live shade is left out
@@ -61,9 +64,21 @@ class ColorFamilyHubReader
             return [];
         }
 
+        $arPendingBySlug = [];
+        foreach (array_keys($arFamilyMap) as $sSlug) {
+            $sSlug = (string) $sSlug;
+            if (!isset($this->arOfferIdListMemo[$sSlug])) {
+                $arPendingBySlug[$sSlug] = $this->activeRawOfferIds($sSlug);
+            }
+        }
+
+        foreach (ColorFamilyHelper::orderOfferIdsByConfidenceBatch($arPendingBySlug) as $sSlug => $arOfferIdList) {
+            $this->arOfferIdListMemo[$sSlug] = $arOfferIdList;
+        }
+
         $arOfferIdListBySlug = [];
         foreach (array_keys($arFamilyMap) as $sSlug) {
-            $arOfferIdListBySlug[(string) $sSlug] = $this->offerIdList((string) $sSlug);
+            $arOfferIdListBySlug[(string) $sSlug] = $this->arOfferIdListMemo[(string) $sSlug];
         }
 
         $arFamilyList = static::assembleFamilyList($arFamilyMap, $arOfferIdListBySlug, $this->getShadeThreshold());
@@ -169,9 +184,8 @@ class ColorFamilyHubReader
             return $this->arOfferIdListMemo[$sSlug];
         }
 
-        $this->arOfferIdListMemo[$sSlug] = static::intersectActive(
-            (array) ColorFamilyHelper::offerIdsForFamily($sSlug),
-            $this->getActiveOfferIdList()
+        $this->arOfferIdListMemo[$sSlug] = ColorFamilyHelper::orderOfferIdsByConfidence(
+            $this->activeRawOfferIds($sSlug)
         );
 
         return $this->arOfferIdListMemo[$sSlug];
@@ -280,19 +294,39 @@ class ColorFamilyHubReader
     }
 
     /**
-     * The family's offers that are live, order of the family list kept.
+     * A family's live offer ids in taxonomy order, unranked. The one derivation both
+     * offerIdList() and familyList() build on, so the two cannot drift apart.
      *
-     * @param array $arOfferIdList
-     * @param array $arActiveOfferIdList
-     * @return array
+     * @param string $sSlug
+     * @return list<int>
      */
-    protected static function intersectActive(array $arOfferIdList, array $arActiveOfferIdList): array
+    protected function activeRawOfferIds(string $sSlug): array
     {
-        if (empty($arOfferIdList) || empty($arActiveOfferIdList)) {
+        $arActiveOfferIdSet = $this->getActiveOfferIdSet();
+        if (empty($arActiveOfferIdSet)) {
             return [];
         }
 
-        return array_values(array_intersect($arOfferIdList, $arActiveOfferIdList));
+        $arOfferIdList = [];
+        foreach (ColorFamilyHelper::rawOfferIdsForFamily($sSlug) as $iOfferId) {
+            if (isset($arActiveOfferIdSet[$iOfferId])) {
+                $arOfferIdList[] = $iOfferId;
+            }
+        }
+
+        return $arOfferIdList;
+    }
+
+    /**
+     * @return array active offer ids as keys, so a membership test costs no rescan
+     */
+    protected function getActiveOfferIdSet(): array
+    {
+        if ($this->arActiveOfferIdSetMemo === null) {
+            $this->arActiveOfferIdSetMemo = array_flip($this->getActiveOfferIdList());
+        }
+
+        return $this->arActiveOfferIdSetMemo;
     }
 
     /**

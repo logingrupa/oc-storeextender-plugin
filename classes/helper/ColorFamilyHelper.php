@@ -72,26 +72,6 @@ class ColorFamilyHelper
     }
 
     /**
-     * Offer ids of ANY family, collections included, confidence ordered.
-     * The collection gate above belongs to ?color= alone: the catalog filter
-     * answers in colors, while the collections hub is the one surface that
-     * lists a collection's shades. null carries the same meaning as above -
-     * the lookup cannot apply at all.
-     *
-     * @param mixed $sSlug family value slug
-     * @return array|null
-     */
-    public static function offerIdsForFamily($sSlug): ?array
-    {
-        $arOfferIdList = static::filterIds($sSlug);
-        if (empty($arOfferIdList)) {
-            return $arOfferIdList;
-        }
-
-        return static::orderOfferIdsByConfidence($arOfferIdList);
-    }
-
-    /**
      * Unranked raw offer IDs belonging to a family/collection slug from FilterShopaholic.
      *
      * @param string $sSlug
@@ -132,6 +112,58 @@ class ColorFamilyHelper
             return $arOfferIdList;
         }
 
+        return static::sortByConfidence($arOfferIdList, $arConfidenceByOfferId);
+    }
+
+    /**
+     * The same ordering for many slugs on one confidence read, so a page listing
+     * every family costs one query instead of one per family. Tie order is per
+     * slug: each list is positioned against itself, never against the union.
+     *
+     * @param array<string, array> $arOfferIdListBySlug
+     * @return array<string, array> same keys, each list confidence ordered
+     */
+    public static function orderOfferIdsByConfidenceBatch(array $arOfferIdListBySlug): array
+    {
+        $arUnion = [];
+        foreach ($arOfferIdListBySlug as $arOfferIdList) {
+            if (count($arOfferIdList) < 2) {
+                continue;
+            }
+            foreach ($arOfferIdList as $iOfferId) {
+                $arUnion[$iOfferId] = true;
+            }
+        }
+
+        if (empty($arUnion)) {
+            return $arOfferIdListBySlug;
+        }
+
+        $arConfidenceByOfferId = static::readOfferColorColumn(array_keys($arUnion), 'confidence');
+        if (empty($arConfidenceByOfferId)) {
+            return $arOfferIdListBySlug;
+        }
+
+        foreach ($arOfferIdListBySlug as $sSlug => $arOfferIdList) {
+            if (count($arOfferIdList) < 2) {
+                continue;
+            }
+            $arOfferIdListBySlug[$sSlug] = static::sortByConfidence($arOfferIdList, $arConfidenceByOfferId);
+        }
+
+        return $arOfferIdListBySlug;
+    }
+
+    /**
+     * Confidence descending, unscored offers after every scored one, ties and the
+     * tail in the incoming order.
+     *
+     * @param array $arOfferIdList
+     * @param array $arConfidenceByOfferId
+     * @return array
+     */
+    protected static function sortByConfidence(array $arOfferIdList, array $arConfidenceByOfferId): array
+    {
         $arOfferIdList = array_values($arOfferIdList);
         $arPositionByOfferId = array_flip($arOfferIdList);
         usort(
@@ -201,17 +233,20 @@ class ColorFamilyHelper
      */
     protected static function readOfferColorColumn(array $arOfferIdList, string $sColumn): array
     {
-        if (!static::hasOfferColorColumn($sColumn)) {
+        if (empty($arOfferIdList) || !static::hasOfferColorColumn($sColumn)) {
             return [];
         }
 
         $sOfferTable = (new Offer)->getTable();
         $sColorTable = (new OfferColor)->getTable();
 
+        // reorder() drops Sortable's ORDER BY sort_order, which pluck() discards anyway.
+        // whereIntegerInRaw() casts each id and binds nothing, so the union costs no placeholders.
         return Offer::query()
+            ->reorder()
             ->join($sColorTable, $sColorTable.'.offer_uuid', '=', $sOfferTable.'.external_id')
-            ->whereIn($sOfferTable.'.id', $arOfferIdList)
             ->whereNotNull($sColorTable.'.'.$sColumn)
+            ->whereIntegerInRaw($sOfferTable.'.id', $arOfferIdList)
             ->pluck($sColorTable.'.'.$sColumn, $sOfferTable.'.id')
             ->all();
     }

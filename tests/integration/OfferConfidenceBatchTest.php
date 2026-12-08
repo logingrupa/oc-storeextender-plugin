@@ -1,0 +1,239 @@
+<?php
+
+require_once __DIR__.'/../StoreExtenderPluginTestCase.php';
+
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use October\Rain\Database\Schema\Blueprint;
+use System\Classes\UpdateManager;
+use Logingrupa\StoreExtender\Classes\Helper\ColorFamilyHelper;
+
+/**
+ * Confidence ordering for many families on one read.
+ *
+ * The collections hub ranks every family on one page, so the per-family read it used
+ * to do cost one JOIN per family. These tests pin the two properties that a plain
+ * output comparison cannot see: that the batch spends exactly one query, and that each
+ * family's tie order is positioned against itself rather than against the union.
+ *
+ * Selective migration (FamilyPropertySyncTest pattern): the full Lovata.Shopaholic
+ * chain is SQLite-incompatible, so only the offer colors table and an offers stub are
+ * built. The confidence read touches nothing else.
+ */
+class OfferConfidenceBatchTest extends StoreExtenderPluginTestCase
+{
+    protected $autoMigrate = false;
+
+    /** Cache key hasOfferColorColumn() memoizes the schema check under */
+    const COLUMN_CACHE_KEY = ColorFamilyHelper::CACHE_KEY_COLUMN_PREFIX.'confidence_column';
+
+    public function setUp(): void
+    {
+        parent::setUp();
+
+        UpdateManager::instance()->migratePlugin('Lovata.Toolbox');
+
+        require_once __DIR__.'/../../updates/create_table_offer_colors.php';
+        require_once __DIR__.'/../../updates/update_table_offer_colors_add_confidence.php';
+        (new \Logingrupa\StoreExtender\Updates\CreateTableOfferColors())->up();
+        (new \Logingrupa\StoreExtender\Updates\UpdateTableOfferColorsAddConfidence())->up();
+
+        $this->createStubTable('lovata_shopaholic_offers', function (Blueprint $obTable) {
+            $obTable->increments('id');
+            $obTable->integer('product_id')->nullable();
+            $obTable->boolean('active')->default(true);
+            $obTable->string('name')->nullable();
+            $obTable->string('external_id')->nullable();
+            // the Offer model's Sortable global scope orders every query by it
+            $obTable->integer('sort_order')->nullable();
+            $obTable->timestamp('deleted_at')->nullable();
+            $obTable->timestamps();
+        });
+
+        $this->forgetColumnMemo();
+    }
+
+    public function tearDown(): void
+    {
+        $this->forgetColumnMemo();
+
+        parent::tearDown();
+    }
+
+    public function testTheBatchMatchesPerFamilyOrderingAndSpendsOneQuery()
+    {
+        $this->makeOffer(1, 0.10);
+        $this->makeOffer(2, 0.90);
+        $this->makeOffer(3, 0.50);
+        $this->makeOffer(4, 0.70);
+
+        $arBySlug = ['red' => [1, 2, 3], 'blue' => [3, 4], 'gold' => [2, 4, 1]];
+
+        $arExpected = [];
+        foreach ($arBySlug as $sSlug => $arOfferIdList) {
+            $arExpected[$sSlug] = ColorFamilyHelper::orderOfferIdsByConfidence($arOfferIdList);
+        }
+
+        $arActual = $this->captureQueries(function () use ($arBySlug) {
+            return ColorFamilyHelper::orderOfferIdsByConfidenceBatch($arBySlug);
+        }, $arQueryLog);
+
+        $this->assertSame($arExpected, $arActual, 'the batch must order every family exactly as the per-family call does');
+        $this->assertSame([2, 3, 1], $arActual['red'], 'highest confidence first');
+        $this->assertCount(1, $arQueryLog, 'three families must cost one confidence read, not three');
+    }
+
+    /**
+     * The tie-break is the incoming position, so it has to be read per family. Scored
+     * against the union instead, a family whose own order differs from the union's
+     * would silently reorder.
+     */
+    public function testATieKeepsEachFamilysOwnIncomingOrder()
+    {
+        $this->makeOffer(1, 0.50);
+        $this->makeOffer(2, 0.50);
+        $this->makeOffer(3, 0.90);
+
+        $arActual = ColorFamilyHelper::orderOfferIdsByConfidenceBatch([
+            'red'  => [1, 2, 3],
+            'blue' => [2, 1, 3],
+        ]);
+
+        $this->assertSame([3, 1, 2], $arActual['red'], 'red keeps 1 before 2');
+        $this->assertSame([3, 2, 1], $arActual['blue'], 'blue keeps 2 before 1 on the same tie');
+    }
+
+    public function testAFamilyUnderTwoOffersIsLeftAloneAndCostsNoQuery()
+    {
+        $this->makeOffer(1, 0.50);
+
+        $arActual = $this->captureQueries(function () {
+            return ColorFamilyHelper::orderOfferIdsByConfidenceBatch(['red' => [1], 'blue' => []]);
+        }, $arQueryLog);
+
+        $this->assertSame(['red' => [1], 'blue' => []], $arActual);
+        $this->assertSame([], $arQueryLog, 'nothing to rank must not reach the database');
+    }
+
+    public function testTheConfidenceReadCarriesNoSortOrderAndBindsNothing()
+    {
+        $this->makeOffer(1, 0.10);
+        $this->makeOffer(2, 0.90);
+
+        $this->captureQueries(function () {
+            return ColorFamilyHelper::orderOfferIdsByConfidenceBatch(['red' => [1, 2]]);
+        }, $arQueryLog);
+
+        $this->assertCount(1, $arQueryLog);
+        $sSql = $arQueryLog[0]['query'];
+
+        $this->assertStringNotContainsStringIgnoringCase('order by', $sSql, 'Sortable order by is dead weight here, pluck() discards it');
+        $this->assertStringContainsString('deleted_at', $sSql, 'the soft delete scope must survive reorder()');
+        $this->assertSame([], $arQueryLog[0]['bindings'], 'whereIntegerInRaw must inline the ids');
+    }
+
+    public function testASoftDeletedOfferIsLeftOut()
+    {
+        $this->makeOffer(1, 0.10);
+        $this->makeOffer(2, 0.90);
+        DB::table('lovata_shopaholic_offers')->where('id', 2)->update(['deleted_at' => '2026-01-01 00:00:00']);
+
+        $arActual = ColorFamilyHelper::orderOfferIdsByConfidenceBatch(['red' => [1, 2]]);
+
+        $this->assertSame([1, 2], $arActual['red'], 'with only offer 1 scored the list keeps its incoming order');
+    }
+
+    /**
+     * Fail-safe shared with the per-family path: an undeployed confidence migration
+     * must leave the order untouched rather than throw.
+     */
+    public function testAMissingConfidenceColumnKeepsTheIncomingOrder()
+    {
+        $this->makeOffer(1, 0.10);
+        $this->makeOffer(2, 0.90);
+
+        Schema::table('logingrupa_storeextender_offer_colors', function (Blueprint $obTable) {
+            $obTable->dropColumn('confidence');
+        });
+        $this->forgetColumnMemo();
+
+        try {
+            $arActual = ColorFamilyHelper::orderOfferIdsByConfidenceBatch(['red' => [2, 1]]);
+            $this->assertSame([2, 1], $arActual['red'], 'no column means no reordering');
+        }
+        finally {
+            $this->forgetColumnMemo();
+        }
+    }
+
+    /**
+     * hasOfferColorColumn() memoizes in a static property and in the cache, and
+     * phpunit.xml sets backupStaticProperties="false", so a stale false would leak
+     * into every later test in this process.
+     */
+    protected function forgetColumnMemo(): void
+    {
+        $obProperty = new \ReflectionProperty(ColorFamilyHelper::class, 'arHasColumnMemo');
+        $obProperty->setAccessible(true);
+        $obProperty->setValue(null, []);
+
+        Cache::forget(self::COLUMN_CACHE_KEY);
+    }
+
+    /**
+     * The confidence read is the only query that joins the colors table, so the join is
+     * what separates it from hasOfferColorColumn()'s schema check on the same table.
+     *
+     * @param callable $fnRun
+     * @param array    $arQueryLog only the confidence reads, by reference
+     * @return mixed whatever $fnRun returns
+     */
+    protected function captureQueries($fnRun, &$arQueryLog)
+    {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        try {
+            $mResult = $fnRun();
+        }
+        finally {
+            $arQueryLog = array_values(array_filter(
+                DB::getQueryLog(),
+                static fn (array $arQuery): bool => stripos($arQuery['query'], 'offer_colors') !== false
+                    && stripos($arQuery['query'], 'join') !== false
+            ));
+            DB::disableQueryLog();
+        }
+
+        return $mResult;
+    }
+
+    protected function makeOffer(int $iOfferId, float $fConfidence): void
+    {
+        $sUuid = 'uuid-'.$iOfferId;
+
+        DB::table('lovata_shopaholic_offers')->insert([
+            'id'          => $iOfferId,
+            'product_id'  => 1,
+            'active'      => 1,
+            'name'        => 'Shade '.$iOfferId,
+            'external_id' => $sUuid,
+            'sort_order'  => 100 - $iOfferId,
+        ]);
+
+        DB::table('logingrupa_storeextender_offer_colors')->insert([
+            'offer_uuid' => $sUuid,
+            'family'     => 'red',
+            'confidence' => $fConfidence,
+        ]);
+    }
+
+    protected function createStubTable($sTableName, $fnDefineTable)
+    {
+        if (Schema::hasTable($sTableName)) {
+            return;
+        }
+        Schema::create($sTableName, $fnDefineTable);
+    }
+}
