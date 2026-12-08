@@ -12,10 +12,11 @@ use Logingrupa\StoreExtender\Classes\Helper\ColorFamilyHelper;
 /**
  * Confidence ordering for many families on one read.
  *
- * The collections hub ranks every family on one page, so the per-family read it used
- * to do cost one JOIN per family. These tests pin the two properties that a plain
- * output comparison cannot see: that the batch spends exactly one query, and that each
- * family's tie order is positioned against itself rather than against the union.
+ * The collections hub ranks every family on one page, so the ranking read has to stay
+ * at one query however many families the page carries. These tests pin the two
+ * properties a plain output comparison cannot see: that the batch spends exactly one
+ * query, and that each family's tie order is positioned against itself rather than
+ * against the union.
  *
  * Selective migration (FamilyPropertySyncTest pattern): the full Lovata.Shopaholic
  * chain is SQLite-incompatible, so only the offer colors table and an offers stub are
